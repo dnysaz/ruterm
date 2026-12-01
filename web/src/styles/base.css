@@ -62,7 +62,7 @@ h2{font:700 clamp(32px,4.8vw,54px)/1.06 var(--hd);letter-spacing:-.005em;margin:
 .note{margin-top:22px;color:var(--mut);font-size:15px}
 section#install{padding:64px 0 0}
 #download h2.or{font-size:clamp(26px,3.4vw,38px);color:#c7cedd}
-.ins{max-width:min(920px,100%);margin:0 auto;padding:26px 26px 22px;text-align:left;background:linear-gradient(180deg,#1b2130,#171c26);border:1px solid var(--line);border-radius:20px;box-shadow:0 40px 80px -46px rgba(0,0,0,.85)}
+.ins{max-width:100%;padding:26px 26px 22px;text-align:left;background:linear-gradient(180deg,#1b2130,#171c26);border:1px solid var(--line);border-radius:20px;box-shadow:0 40px 80px -46px rgba(0,0,0,.85)}
 .ins-top{display:flex;align-items:flex-start;justify-content:space-between;gap:18px 32px;flex-wrap:wrap;padding:2px 2px 22px}
 .ins-top h2{font:700 clamp(22px,3vw,28px)/1.2 var(--hd);letter-spacing:-.01em;margin:0 0 6px}
 .ins-top p{margin:0;max-width:52ch;color:var(--mut);font-size:15px;line-height:1.55}
