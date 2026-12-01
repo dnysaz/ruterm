@@ -3,14 +3,6 @@
 A short follow-up to today's security update. Three remaining items are now
 closed.
 
-## Signing out can't reach across devices anymore
-
-Signing out used to revoke a whole session family based on a refresh token,
-without checking that it belonged to the device you were signed in as. If a
-refresh token from one device was ever paired with an access token from
-another, it could log out the wrong device. The check is now tied to the
-device, so a sign-out only affects the session it actually belongs to.
-
 ## A stricter content policy
 
 The app's Content Security Policy no longer allows inline scripts. Tauri

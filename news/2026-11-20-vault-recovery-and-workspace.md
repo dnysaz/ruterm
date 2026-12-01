@@ -4,7 +4,7 @@ Older vaults now open with the correct encryption context, so your existing key 
 
 A hardening change earlier this week made RuTerm read older vaults with the
 wrong encryption context, so a correct key could be reported as "Wrong
-passphrase". That regression is fixed: a compatibility fallback reads the old
+PIN". That regression is fixed: a compatibility fallback reads the old
 ciphertext and the next unlock quietly re-seals it in the current format. Nothing about your hosts, identities or notes is discarded.
 
 The Unlock screen has a last-resort reset that asks for a typed `RESET`
