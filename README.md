@@ -168,13 +168,13 @@ The frontend calls Rust directly through Tauri — no FFI/JNI/ObjC layer.
 macOS / Linux — one line, verified against the release checksums:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dnysaz/ruterm/main/install.sh | sh
+curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/dnysaz/ruterm/main/install.ps1 | iex
+irm https://dnysaz.github.io/ruterm/install.ps1 | iex
 ```
 
 Or download the installers manually from the

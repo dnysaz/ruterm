@@ -1,6 +1,6 @@
 # RuTerm installer for Windows — downloads the latest GitHub Release and installs it.
 #
-#   irm https://raw.githubusercontent.com/dnysaz/ruterm/main/install.ps1 | iex
+#   irm https://dnysaz.github.io/ruterm/install.ps1 | iex
 #
 # What it does:
 #   1. Queries the GitHub API for the latest release of dnysaz/ruterm.

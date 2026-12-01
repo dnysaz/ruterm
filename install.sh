@@ -1,7 +1,7 @@
 #!/bin/sh
 # RuTerm installer — downloads the latest GitHub Release and installs it.
 #
-#   curl -fsSL https://raw.githubusercontent.com/dnysaz/ruterm/main/install.sh | sh
+#   curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh
 #
 # What it does:
 #   1. Detects OS (macOS / Linux) and architecture (arm64 / x86_64).
