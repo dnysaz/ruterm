@@ -1,0 +1,44 @@
+---
+import { url } from '../lib/url';
+
+const repo = 'https://github.com/dnysaz/ruterm';
+const releases = `${repo}/releases`;
+---
+
+<footer>
+  <div class="w">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="logo" href={url('/')}><img src={url('/logo.png')} alt="" width="26" height="26" />RuTerm</a>
+        <p class="foot-word">RuTerm</p>
+        <p class="foot-line">SSH Client for AI Era</p>
+      </div>
+
+      <div class="foot-col">
+        <h4>Product</h4>
+        <a href={url('/#features')}>Features</a>
+        <a href={url('/#download')}>Download</a>
+        <a href={url('/news/')}>What's New</a>
+      </div>
+
+      <div class="foot-col">
+        <h4>Project</h4>
+        <a href={url('/about/')}>About</a>
+        <a href={repo}>GitHub</a>
+        <a href={releases}>Releases</a>
+      </div>
+
+      <div class="foot-col">
+        <h4>Legal &amp; help</h4>
+        <a href={url('/terms/')}>Terms</a>
+        <a href={url('/privacy/')}>Privacy</a>
+        <a href={url('/contact/')}>Support</a>
+      </div>
+    </div>
+
+    <div class="foot-bottom">
+      <span>© {new Date().getFullYear()} RuTerm · MIT licensed, open source</span>
+      <span>Built for people who like their SSH sessions local.</span>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,80 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { url } from '../lib/url';
+---
+
+<SiteLayout
+  title="Privacy Policy — RuTerm"
+  description="What stays on your machine, what (never) leaves it."
+>
+  <header class="w hero">
+    <h1>Privacy Policy</h1>
+    <div class="hr">
+      <p>What stays on your machine, what (never) leaves it.</p>
+      <div class="btns"><a class="b2" href={url('/')}>Back to home</a></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="w page">
+        <p class="lab">The short version</p>
+        <p>
+          RuTerm does not collect telemetry, analytics or crash reports. Nothing leaves your machine
+          unless you turn on a feature that needs it: BYOK AI chat sends your prompts to the
+          provider whose key you entered. That is opt-in.
+        </p>
+
+        <p class="lab">Stored on this device</p>
+        <ul>
+          <li>
+            <b>Vault file</b> (vault.json) — your hosts and settings in readable JSON; passwords and
+            private keys are sealed, not readable.
+          </li>
+          <li>
+            <b>Scrollback snapshots</b> — the last lines of each terminal, in local storage as plain
+            text. Stays local, erasable in Settings → Sessions, and deleted per tab when a tab
+            closes.
+          </li>
+          <li>
+            <b>Keychain entries</b> — SSH key material and optional vault key, kept by the operating
+            system, never inside the vault.
+          </li>
+          <li><b>Settings</b> — theme, sidebar state, vault path. Local only.</li>
+          <li>
+            <b>AI chat history</b> — kept in this browser profile, redacted before it is written,
+            and erased on lock or vault reset. Tool previews keep only the tool name.
+          </li>
+          <li>
+            <b>BYOK API key</b> — sealed in the vault like any other secret; the raw key is never
+            returned to the webview.
+          </li>
+          <li>
+            <b>Agent bridge token</b> — held by Rust in a 0600 private file and passed to locally
+            launched agents over loopback, never embedded in webview state.
+          </li>
+        </ul>
+
+        <p class="lab">What never happens</p>
+        <ul>
+          <li>No telemetry, metrics, ads, A/B tests or “phone home” of any kind.</li>
+          <li>No reading of your terminal output — scrollback never leaves the device.</li>
+          <li>No sale, rental or sharing of data with data brokers. Ever.</li>
+        </ul>
+
+        <p class="lab">Your controls</p>
+        <ul>
+          <li>Use RuTerm fully offline in local mode — nothing is sent anywhere.</li>
+          <li>
+            Lock your vault anytime in Settings to drop the key from memory and close live sessions.
+          </li>
+          <li>
+            Toggle scrollback off to erase stored snapshots; delete <code>vault.json</code> and the
+            app state directory to erase everything else.
+          </li>
+        </ul>
+        <p style="color:var(--mut)">Privacy questions: danayasa2@gmail.com (subject “privacy”).</p>
+      </div>
+    </section>
+  </main>
+</SiteLayout>

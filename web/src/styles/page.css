@@ -1,0 +1,376 @@
+/* ============================================================
+   Inner pages (about, news, contact, terms, privacy, github)
+   Built on the landing page tokens from base.css.
+   ============================================================ */
+
+main > section {
+  padding: 0;
+}
+
+/* ---------- page hero ---------- */
+/* .hero shares its element with .w, and base.css sets `.hero{padding:88px 0 0}`,
+   which resets the horizontal gutter. Repeat the 24px gutter here. */
+.hero {
+  padding: 88px 24px 44px;
+  text-align: left;
+}
+
+.hero h1 {
+  font: 700 clamp(40px, 6.4vw, 76px) / 1.03 var(--hd);
+  letter-spacing: -.02em;
+  margin: 0 0 26px;
+  max-width: 22ch;
+}
+
+.hr {
+  display: grid;
+  grid-template-columns: 1.1fr auto;
+  gap: 40px;
+  align-items: end;
+}
+
+.hr p {
+  margin: 0;
+  color: var(--mut);
+  font-size: 19px;
+  line-height: 1.55;
+  max-width: 58ch;
+}
+
+/* ---------- buttons (match .btn on the landing page) ---------- */
+.btns {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.b1,
+.b2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--tx);
+  font: 600 15.5px var(--sn);
+  transition: transform .15s, border-color .15s;
+  white-space: nowrap;
+}
+
+.b2:hover {
+  border-color: var(--mut);
+  transform: translateY(-1px);
+}
+
+.b1 {
+  background: var(--tx);
+  border-color: var(--tx);
+  color: var(--bg);
+}
+
+.b1:hover {
+  transform: translateY(-1px);
+}
+
+/* ---------- content column ---------- */
+.page {
+  padding-block: 8px 96px;
+}
+
+.lab {
+  font: 500 13px var(--mn);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--mut);
+  margin: 44px 0 12px;
+}
+
+.page > .lab:first-child,
+.page > .lab:nth-child(1) {
+  margin-top: 0;
+}
+
+.page p,
+.page li {
+  color: var(--mut);
+  font-size: 17px;
+  line-height: 1.65;
+  max-width: 72ch;
+}
+
+.page p {
+  margin: 0 0 18px;
+}
+
+.page p:last-child {
+  margin-bottom: 0;
+}
+
+.page b,
+.page strong {
+  color: var(--tx);
+  font-weight: 600;
+}
+
+.page h2 {
+  font: 700 clamp(24px, 3vw, 34px) / 1.15 var(--hd);
+  letter-spacing: -.01em;
+  color: var(--tx);
+  margin: 40px 0 14px;
+}
+
+.page ul,
+.page ol {
+  padding-left: 22px;
+  margin: 0 0 24px;
+}
+
+.page ul li {
+  margin-bottom: 8px;
+}
+
+.page code {
+  font: 400 .86em var(--mn);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--tx);
+}
+
+.page pre {
+  font: 400 13.5px / 1.7 var(--mn);
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-x: auto;
+  background: #0f1319;
+  color: #dfe4ee;
+  margin: 18px 0 22px;
+}
+
+.page .mono {
+  font: 400 .9em var(--mn);
+}
+
+.u {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- spec table (about) ---------- */
+.spec {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--card);
+  margin-top: 20px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 32px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row h3 {
+  font: 600 17px var(--sn);
+  color: var(--tx);
+  margin: 0;
+}
+
+.row p {
+  margin: 0;
+  color: var(--mut);
+  font-size: 15.5px;
+}
+
+/* ---------- news timeline ---------- */
+.timeline {
+  position: relative;
+  padding-left: 34px;
+  margin-top: 16px;
+}
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--line);
+}
+
+.timeline-item {
+  position: relative;
+  padding: 0 0 44px 0;
+}
+
+.timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -30px;
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--line);
+}
+
+.timeline-item:first-child::before {
+  background: var(--ac);
+  border-color: var(--ac);
+}
+
+.news-item {
+  padding: 32px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.news-item:first-child {
+  padding-top: 0;
+}
+
+.news-item:last-child {
+  border-bottom: 0;
+}
+
+.news-item h3 {
+  font: 700 22px / 1.25 var(--hd);
+  letter-spacing: -.01em;
+  margin: 0 0 8px;
+  color: var(--tx);
+}
+
+.news-item .news-date {
+  font: 500 12px var(--mn);
+  color: var(--mut);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin: 0 0 18px;
+}
+
+.news-item .news-body {
+  color: var(--tx);
+  max-width: 72ch;
+}
+
+.news-item .news-body h1,
+.news-item .news-body h2,
+.news-item .news-body h3,
+.news-item .news-body h4 {
+  font: 700 19px / 1.3 var(--hd);
+  margin: 28px 0 10px;
+  color: var(--tx);
+}
+
+.news-item .news-body p {
+  margin: 0 0 14px;
+  color: var(--mut);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.news-item .news-body ul,
+.news-item .news-body ol {
+  margin: 0 0 18px 22px;
+  padding: 0;
+  color: var(--mut);
+}
+
+.news-item .news-body li {
+  margin-bottom: 8px;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.news-item .news-body pre {
+  font: 400 13.5px / 1.7 var(--mn);
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-x: auto;
+  background: #0f1319;
+  color: #dfe4ee;
+  margin: 18px 0;
+}
+
+.news-item .news-body code {
+  font: 400 .86em var(--mn);
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--tx);
+}
+
+.news-item .news-body strong {
+  color: var(--tx);
+  font-weight: 600;
+}
+
+.news-item .news-body a {
+  color: var(--tx);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.news-item .news-body blockquote {
+  border-left: 3px solid var(--ac);
+  padding-left: 16px;
+  color: var(--mut);
+  margin: 18px 0;
+}
+
+.news-item .news-body hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 28px 0;
+}
+
+#news-list .muted {
+  color: var(--mut);
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 860px) {
+  .hero {
+    padding: 64px 24px 32px;
+  }
+
+  .hr {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .page {
+    padding-bottom: 64px;
+  }
+
+  .lab {
+    margin-top: 36px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 18px 16px;
+  }
+
+  .spec {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 14px;
+  }
+}

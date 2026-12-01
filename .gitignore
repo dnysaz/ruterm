@@ -57,6 +57,11 @@ nohup.out
 .idea/
 .vscode/
 
+# Website (Astro) — web/
+web/node_modules/
+web/dist/
+web/.astro/
+
 # Node housekeeping
 npm-debug.log*
 yarn-error.log*

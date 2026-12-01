@@ -1,0 +1,44 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { url } from '../lib/url';
+---
+
+<SiteLayout title="Contact — RuTerm" description="Bug reports, ideas and security questions for RuTerm.">
+  <header class="w hero">
+    <h1>Contact</h1>
+    <div class="hr">
+      <p>Bug reports, ideas and security questions.</p>
+      <div class="btns"><a class="b2" href={url('/')}>Back to home</a></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="w page">
+        <p class="lab">Where to reach us</p>
+        <p style="font-size:19px;margin:0 0 8px">Email</p>
+        <p style="font:400 15px var(--mn);margin:0 0 16px">danayasa2@gmail.com</p>
+        <p style="color:var(--mut);max-width:64ch">
+          For bug reports and feature ideas the GitHub tracker is best once the repository goes
+          public — include your RuTerm version (see About), OS version, and steps to reproduce.
+          Screenshots help.
+        </p>
+
+        <p class="lab">Security reports</p>
+        <p>
+          Found a vulnerability — command injection, keychain misuse, bridge auth bypass, crypto
+          misuse? Email <span style="font:400 .9em var(--mn)">danayasa2@gmail.com</span> with
+          “security” in the subject. Please don't file a public issue for undisclosed
+          vulnerabilities. You will get an acknowledgement within a few days; credit is given to
+          reporters who want it.
+        </p>
+
+        <p class="lab">Response times</p>
+        <p style="color:var(--mut)">
+          This is a nights-and-weekends open-source project, not a support desk. Expect a human
+          reply within days, not hours.
+        </p>
+      </div>
+    </section>
+  </main>
+</SiteLayout>

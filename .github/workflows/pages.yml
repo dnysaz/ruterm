@@ -1,0 +1,72 @@
+# RuTerm — website (Astro) → GitHub Pages
+#
+# Builds the landing site in web/ and publishes web/dist as a GitHub Pages
+# project site at https://dnysaz.github.io/ruterm/.
+#
+# One-time setup in the repository: Settings → Pages → Build and deployment →
+# Source: **GitHub Actions**. After that, every push to main that touches web/
+# ships the site.
+#
+# Custom domain? Add it in Settings → Pages, then change `site`/`base` in
+# web/astro.config.mjs to your domain and '/'.
+#
+# Note: actions/configure-pages, upload-pages-artifact and deploy-pages are
+# referenced by major tag; pin them to full commit SHAs if you prefer the same
+# immutability used in release.yml.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build Astro site
+        working-directory: web
+        run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

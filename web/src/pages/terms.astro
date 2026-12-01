@@ -1,0 +1,94 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { url } from '../lib/url';
+---
+
+<SiteLayout title="Terms & Conditions — RuTerm" description="The terms of use for RuTerm.">
+  <header class="w hero">
+    <h1>Terms &amp; Conditions</h1>
+    <div class="hr">
+      <p>The short version of the deal.</p>
+      <div class="btns"><a class="b2" href={url('/')}>Back to home</a></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="w page">
+        <p class="lab">1 · License</p>
+        <p>
+          RuTerm is released under the MIT License. You may use, modify and redistribute it,
+          commercially or otherwise, provided the copyright notice is preserved. The full license
+          text ships in <code>LICENSE</code> in the repository.
+        </p>
+
+        <p class="lab">2 · Acceptable use</p>
+        <p>
+          RuTerm is a tool for connecting to computers. You agree to use it only for systems you own
+          or are explicitly authorized to administer. RuTerm grants you no rights to any server, and
+          facilitating unauthorized access violates these terms and most laws.
+        </p>
+
+        <p class="lab">3 · Your vault, your responsibility</p>
+        <ul>
+          <li>
+            Passwords and private keys are sealed in your vault with your PIN. If you lose the vault
+            file or forget the PIN, the secrets are unrecoverable — keep your own backups.
+          </li>
+          <li>
+            Refresh tokens and keys kept in the OS keychain are as safe as that keychain. Lock your
+            machine.
+          </li>
+          <li>
+            Agent forwarding can expose your keys to the remote host. Enable it per host, knowingly.
+          </li>
+        </ul>
+
+        <p class="lab">4 · AI chat and coding agents</p>
+        <p>
+          AI chat and agent launching are optional. If you add your own OpenRouter key, RuTerm sends
+          your prompts — and only the vault data you explicitly approve — to that provider. Risky
+          commands, note and snippet reads, and credential access each require a decision in a
+          native dialog. Credential access is single-use; it can never be permanently allowed.
+          Scoped “always for this reply” approvals expire when the assistant finishes.
+        </p>
+        <p>
+          You are responsible for the commands you approve and the keys you paste. Coding agents run
+          locally and reach the MCP bridge over loopback only; their token is kept in a Rust-owned
+          private config file, not exposed to webview scripts.
+        </p>
+
+        <p class="lab">5 · Local vault storage</p>
+        <p>
+          The vault and its encryption key live entirely on this device. Your 8-digit PIN derives
+          the key; the keychain entry (opt-in) adds the convenience of auto-unlock. The file
+          <code>vault.json.bak</code> is kept as a local backup after writes. Reset requires the
+          literal text <code>RESET</code> and erases the local vault and all backups.
+        </p>
+
+        <p class="lab">6 · No warranty &amp; liability</p>
+        <p>
+          RuTerm is provided “as is”, without warranty of any kind, express or implied — including
+          merchantability, fitness for a particular purpose and non-infringement. SSH sessions can
+          disconnect, commands can destroy data, and host keys can change under you. Review what you
+          run; the authors are not liable for any damages arising from use of the software, to the
+          maximum extent permitted by law.
+        </p>
+
+        <p class="lab">7 · Third parties</p>
+        <p>
+          OpenRouter is used only if you enable BYOK AI chat, and then only for the messages you
+          send. RuTerm is not affiliated with any of them.
+        </p>
+
+        <p class="lab">8 · Changes</p>
+        <p>
+          These terms evolve with the project. Material changes will be noted in the in-app What's
+          New release notes. Continued use after a change means you accept the updated terms. If you
+          disagree, stop using RuTerm and delete the vault file — nothing else is stored against
+          your identity.
+        </p>
+      </div>
+    </section>
+  </main>
+</SiteLayout>

@@ -1,0 +1,36 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { url } from '../lib/url';
+---
+
+<SiteLayout
+  title="What's New — RuTerm"
+  description="RuTerm release notes, hash-checked and pinned to a verified commit."
+>
+  <header class="w hero">
+    <h1>What's New</h1>
+    <div class="hr">
+      <p>
+        Release notes straight from the repository, newest first. The feed is pinned to a verified
+        release commit, and each entry is hash-checked before it renders.
+      </p>
+      <div class="btns"><a class="b2" href={url('/')}>Back to home</a></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="w">
+        <p class="lab">Release notes</p>
+        <h2>Hash-checked releases.</h2>
+        <div id="news-list" style="margin-top:24px">
+          <p style="color:var(--mut)">Loading release notes…</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</SiteLayout>
+
+<script>
+  import '../scripts/release-notes.js';
+</script>

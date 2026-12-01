@@ -1,0 +1,149 @@
+---
+// Interactive terminal mockup: hosts sidebar, tabs and scrollback per host.
+---
+
+<div class="win">
+  <div class="side"><p>Hosts</p><div id="hosts"></div></div>
+  <div class="main">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="term" id="term" tabindex="0" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  const ubuntu = (size: number): string => {
+    let dots = '';
+    for (let i = 0; i < 3; i++) {
+      const a = ((i * 120 + 30) * Math.PI) / 180;
+      dots += `<circle cx="${(14 + 7.8 * Math.cos(a)).toFixed(1)}" cy="${(14 + 7.8 * Math.sin(a)).toFixed(1)}" r="2.2" fill="#fff"/>`;
+    }
+    return `<svg class="ub" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#e95420"/><circle cx="14" cy="14" r="5" fill="none" stroke="#fff" stroke-width="2"/>${dots}</svg>`;
+  };
+
+  const prompt = (host: string) =>
+    `<span class="g">deploy@${host}</span>:<span class="b">~</span>$ `;
+
+  type Host = { n: string; v: string; t: string };
+
+  const hosts: Record<string, Host> = {
+    prod: {
+      n: 'prod-api',
+      v: 'Ubuntu 24.04 LTS',
+      t: `<span class="d">host key pinned · agent auth ok</span>
+Welcome to Ubuntu 24.04 LTS (GNU/Linux 6.8.0-45-generic x86_64)
+<span class="d">load 0.18 · memory 41% · users 1</span>
+
+${prompt('prod-api')}systemctl status api
+<span class="g">●</span> api.service - API server
+     Active: <span class="g">active (running)</span> since Mon 09:14:02
+   Main PID: 1204 (api)
+
+${prompt('prod-api')}<span class="y">ai</span> <span class="d">wants to run</span> journalctl -u api -n 50
+<span class="ap">Approve</span><span class="ap">Deny</span>
+
+${prompt('prod-api')}<span class="cur"></span>`,
+    },
+    stag: {
+      n: 'staging-web',
+      v: 'Ubuntu 22.04 LTS',
+      t: `<span class="d">host key pinned · agent auth ok</span>
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 5.15.0-122-generic x86_64)
+
+${prompt('staging-web')}sudo nginx -t
+nginx: configuration file /etc/nginx/nginx.conf syntax is <span class="g">ok</span>
+nginx: configuration file test is <span class="g">successful</span>
+
+${prompt('staging-web')}docker ps --format '{{.Names}}  {{.Status}}'
+web      Up 3 days
+worker   Up 3 days
+redis    Up 3 days
+
+${prompt('staging-web')}<span class="cur"></span>`,
+    },
+    db: {
+      n: 'db-primary',
+      v: 'Ubuntu 22.04 LTS',
+      t: `<span class="d">host key pinned · agent auth ok</span>
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 5.15.0-122-generic x86_64)
+
+${prompt('db-primary')}pg_lsclusters
+Ver Cluster Port Status <span class="d">Owner</span>
+16  main    5432 <span class="g">online</span> <span class="d">postgres</span>
+
+${prompt('db-primary')}df -h /var/lib/postgresql
+Filesystem      Size  Used Avail Use%
+/dev/nvme1n1    200G   84G  107G  45%
+
+${prompt('db-primary')}<span class="cur"></span>`,
+    },
+    bali: {
+      n: 'bali-edge-01',
+      v: 'Ubuntu 24.04 LTS',
+      t: `<span class="d">host key pinned · agent auth ok</span>
+Welcome to Ubuntu 24.04 LTS (GNU/Linux 6.8.0-45-generic x86_64)
+
+${prompt('bali-edge-01')}sudo ufw status
+Status: <span class="g">active</span>
+22/tcp    ALLOW    Anywhere
+443/tcp   ALLOW    Anywhere
+
+${prompt('bali-edge-01')}uptime
+ 09:41:07 up 41 days,  2 users,  load average: 0.04
+
+${prompt('bali-edge-01')}<span class="cur"></span>`,
+    },
+  };
+
+  let open: string[] = ['prod', 'stag', 'db'];
+  let active: string | null = 'prod';
+
+  const hostsEl = document.getElementById('hosts')!;
+  const tabsEl = document.getElementById('tabs')!;
+  const termEl = document.getElementById('term')!;
+
+  function draw() {
+    hostsEl.innerHTML = Object.keys(hosts)
+      .map(
+        (key) =>
+          `<button class="h${key === active ? ' on' : ''}" data-h="${key}">${ubuntu(28)}<span>${hosts[key].n}<small>${hosts[key].v}</small></span></button>`,
+      )
+      .join('');
+    tabsEl.innerHTML = open
+      .map(
+        (key) =>
+          `<button class="t${key === active ? ' on' : ''}" role="tab" aria-selected="${key === active}" data-t="${key}">${ubuntu(16)}${hosts[key].n}<span class="x" data-x="${key}" aria-label="Close ${hosts[key].n}">×</span></button>`,
+      )
+      .join('');
+    termEl.innerHTML = active
+      ? hosts[active].t
+      : '<span class="d">No open sessions. Pick a host from the sidebar.</span>';
+  }
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const closeEl = target.closest<HTMLElement>('[data-x]');
+    const tabEl = target.closest<HTMLElement>('[data-t]');
+    const hostEl = target.closest<HTMLElement>('[data-h]');
+
+    if (closeEl) {
+      const key = closeEl.dataset.x!;
+      open = open.filter((k) => k !== key);
+      if (active === key) active = open[open.length - 1] ?? null;
+      draw();
+      return;
+    }
+    if (tabEl) {
+      active = tabEl.dataset.t!;
+      draw();
+      return;
+    }
+    if (hostEl) {
+      const key = hostEl.dataset.h!;
+      if (!open.includes(key)) open.push(key);
+      active = key;
+      draw();
+    }
+  });
+
+  draw();
+</script>

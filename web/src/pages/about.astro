@@ -1,0 +1,92 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { url } from '../lib/url';
+---
+
+<SiteLayout title="About — RuTerm" description="About RuTerm, an open-source local-first SSH workspace for the desktop.">
+  <header class="w hero">
+    <h1>About RuTerm</h1>
+    <div class="hr">
+      <p>An open-source SSH workspace for the desktop. Everything you need to know about the project.</p>
+      <div class="btns"><a class="b2" href={url('/')}>Back to home</a></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="w page">
+        <p class="lab">What is RuTerm?</p>
+        <p>
+          RuTerm is an open-source SSH client built for the AI era: a full desktop SSH workspace
+          with an embedded MCP bridge, so the coding agent you already run — OpenCode, Kilo Code,
+          Kiro, Freebuff, Claude, Command AI — can work in your real terminal tabs. Hosts, keys and
+          preferences live in one JSON document on your machine, sealed with your local 8-digit
+          PIN. It is the Termius-class workflow without a subscription: no account server, no
+          per-seat pricing, no vendor holding your credentials.
+        </p>
+        <p style="color:var(--mut)">
+          RuTerm is not affiliated with, endorsed by, or connected to Termius or Termius
+          Corporation. Any resemblance is intentional only in spirit: fast, beautiful,
+          keyboard-first SSH.
+        </p>
+
+        <p class="lab">How it works</p>
+        <ul>
+          <li><b>Local-first.</b> The vault is a plain JSON file you can read, diff and back up.</li>
+          <li>
+            <b>Field-level encryption.</b> Hosts and settings stay readable; passwords and private
+            keys are sealed with XChaCha20-Poly1305 + Argon2id.
+          </li>
+          <li>
+            <b>Encrypted credentials.</b> Sealed fields (host passwords, key passphrases, private
+            keys) are stored in your vault with a key derived from your PIN; only you can decrypt
+            them. The operator sees plaintext host metadata (labels, addresses, usernames, notes,
+            tags).
+          </li>
+          <li>
+            <b>Native SSH.</b> russh in Rust, PTY sessions streamed into xterm.js — real terminals,
+            not emulated panes. Closing an SSH, ad-hoc or SFTP tab asks for confirmation first;
+            local shells and info pages close immediately.
+          </li>
+          <li>
+            <b>Files and notes.</b> An SFTP file manager with a Monaco text editor, plus Markdown
+            notes that open as full tabs.
+          </li>
+          <li>
+            <b>Optional AI chat.</b> Bring your own OpenRouter key (sealed in the vault) and ask
+            about your hosts and notes, or let the chat drive a focused VPS tab after you approve
+            each action.
+          </li>
+          <li>
+            <b>Coding agents.</b> One-click, zero-config MCP launch for installed agents (OpenCode,
+            Kilo Code, Kiro, Freebuff, Claude, Command AI). The agent runs locally and drives only
+            real SSH tabs, so it can never type into its own terminal; the loopback token stays in
+            a Rust-owned private config file. Agents get the same vault tools as the built-in
+            chat — list hosts, read and write notes — and keep a per-VPS work log in
+            <code>~/.ruterm/sessions/</code>, so a fresh session picks up where the last one
+            stopped.
+          </li>
+          <li>
+            <b>Reload-proof sessions.</b> Tabs, splits and per-tab scrollback survive a restart;
+            SSH reconnects below the restored text.
+          </li>
+          <li>
+            <b>Release notes in the app.</b> What's New is pinned to a verified release commit and
+            each entry is hash-checked before it renders.
+          </li>
+        </ul>
+
+        <p class="lab">Under the hood</p>
+        <div class="spec" style="max-width:720px">
+          <div class="row"><h3>Frontend</h3><p>Tauri v2 · Svelte 5 · xterm.js</p></div>
+          <div class="row"><h3>Engine</h3><p>russh · Rust · Argon2id · XChaCha20-Poly1305</p></div>
+          <div class="row"><h3>Security</h3><p>Strict CSP · scoped capabilities · native approvals</p></div>
+          <div class="row"><h3>UI type</h3><p>SF Pro · macOS system font</p></div>
+          <div class="row"><h3>Terminal type</h3><p>SF Mono · JetBrains Mono NF</p></div>
+          <div class="row"><h3>License</h3><p>MIT — attribution appreciated</p></div>
+          <div class="row"><h3>Version</h3><p>0.2.0</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</SiteLayout>

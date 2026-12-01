@@ -1,0 +1,48 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+
+<SiteLayout
+  title="Open source on GitHub — RuTerm"
+  description="RuTerm is developed in the open at github.com/dnysaz/ruterm."
+>
+  <header class="w hero">
+    <h1>Open source on GitHub</h1>
+    <div class="hr">
+      <p>
+        RuTerm is developed in the open at github.com/dnysaz/ruterm. The full source — desktop app,
+        Rust engine — is MIT licensed and free to use, fork and learn from.
+      </p>
+      <div class="btns"><a class="b1" href="https://github.com/dnysaz/ruterm">Open on GitHub</a></div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="w page">
+        <p class="lab">Repository</p>
+        <p style="font:400 15px var(--mn);margin:0 0 16px">https://github.com/dnysaz/ruterm</p>
+        <p style="color:var(--mut);max-width:64ch">Clone, build, star it if it helps. PRs welcome.</p>
+
+        <p class="lab">Build from source</p>
+        <pre>git clone https://github.com/dnysaz/ruterm.git
+cd ruterm/desktop
+npm install
+npm run tauri dev</pre>
+        <p style="color:var(--mut)">
+          Requires Rust ≥ 1.80, Node ≥ 20 and the Tauri v2 prerequisites for your OS.
+        </p>
+
+        <p class="lab">What will be there</p>
+        <ul>
+          <li>MIT-licensed source: desktop app, Rust engine (rterm-core).</li>
+          <li>Roadmap: SSH-config import, SFTP browser, port forwarding, snippets, groups.</li>
+          <li>
+            Issues and discussions for bugs, ideas and contributions. Security reports go to
+            danayasa2@gmail.com.
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</SiteLayout>
