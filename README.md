@@ -12,8 +12,7 @@ cloud, no sync server, no subscription — MIT licensed.
 A Termius-class workflow, built in the open.
 
 > Status: active development. macOS, Windows and Linux builds are published;
-> the macOS build is the daily driver. This release removes cloud sync and
-> Google sign-in in favour of a local PIN vault.
+> the macOS build is the daily driver. This release ships a local-only PIN vault.
 
 ---
 
@@ -279,7 +278,6 @@ One document, on this device (field-level ciphertext inside):
 | Notes (Markdown, in the vault; credentials sealed) | working |
 | BYOK AI chat + loopback MCP agents | working |
 | What's New (news/ → in-app tab + unread badge) | working |
-| Cloud sync / Google sign-in | removed in this release |
 | Port forwarding, snippets, groups UI | modelled in the vault, UI pending |
 
 ## Roadmap

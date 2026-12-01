@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-01T04:12:16.045Z",
+  "generated_at": "2026-12-01T04:28:23.201Z",
   "entries": [
     {
       "file": "2026-12-01-local-only.md",
@@ -77,7 +77,7 @@
       "date": "2026-11-20",
       "title": "Your old key still works — and a calmer home screen",
       "summary": "Older vaults now open with the correct encryption context, so your existing key is accepted again and re-sealed automatically.",
-      "sha256": "12b0ac8735670d11592d4bcc84b9a6b7e2496efdc96a19f758e84cfa86f01830"
+      "sha256": "d89f35224120a3ee00bba490e1d439914aa704e5d01081aeb62c3d0c982cb892"
     },
     {
       "file": "2026-11-20-sftp-streaming.md",
@@ -98,7 +98,7 @@
       "date": "2026-11-20",
       "title": "Closing the last gaps",
       "summary": "A short follow-up to today's security update. Three remaining items are now",
-      "sha256": "afd2ee7c716e2d7722faeeea3c33f839e2c099067e1b25f19e00cbfe84832934"
+      "sha256": "07e757c7cb8214bcd31228b068de17925ee684cccb8386238ce47adfb9c02b84"
     },
     {
       "file": "2026-11-19-whats-new-editor.md",
