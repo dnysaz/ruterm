@@ -67,10 +67,9 @@
           <h3>What is RuTerm</h3>
           <p>
             RuTerm is an open-source SSH workspace for the desktop — hosts, keys and terminal
-            preferences in one JSON document, sealed on your machine and synced through a
-            <strong>credential-encrypted bridge</strong> you control. It is the Termius-class workflow
-            without a subscription: no account server, no per-seat pricing, no vendor holding
-            your credentials.
+            preferences in one JSON document on your machine, sealed with your local 8-digit PIN.
+            It is the Termius-class workflow without a subscription: no account server, no
+            per-seat pricing, no vendor holding your credentials.
           </p>
           <p class="muted">
             RuTerm is not affiliated with, endorsed by, or connected to Termius or Termius
@@ -84,12 +83,11 @@
           <ul class="list">
             <li><strong>Local-first.</strong> The vault is a plain JSON file you can read, diff and back up.</li>
             <li><strong>Field-level encryption.</strong> Hosts and settings stay readable; passwords and private keys are sealed with <span class="mono">XChaCha20-Poly1305</span> + <span class="mono">Argon2id</span>.</li>
-            <li><strong>Encrypted credentials.</strong> The optional bridge (Cloudflare Worker + D1) stores sealed credentials plus readable host metadata; the operator cannot read passwords or keys but can see labels, addresses and notes.</li>
+            <li><strong>Encrypted credentials.</strong> Sealed fields (host passwords, key passphrases, private keys) are stored in your vault with a key derived from your PIN; only you can decrypt them. The operator sees plaintext host metadata (labels, addresses, usernames, notes, tags).</li>
             <li><strong>Native SSH.</strong> russh in Rust, PTY sessions streamed into xterm.js — real terminals, not emulated panes. Closing an SSH, ad-hoc or SFTP tab asks for confirmation first; local shells and info pages close immediately.</li>
             <li><strong>Files and notes.</strong> An SFTP file manager with a Monaco text editor, plus Markdown notes that open as full tabs — both use the vault you already have.</li>
             <li><strong>Optional AI chat.</strong> Bring your own OpenRouter key (sealed in the vault) and ask about your hosts and notes, or let the chat drive a focused VPS tab after you approve each action.</li>
             <li><strong>Coding agents.</strong> One-click, zero-config MCP launch for installed agents. The loopback token stays in a Rust-owned private config file, never in the webview.</li>
-            <li><strong>Signed sync.</strong> Every sync document carries a key-derived integrity MAC; unsigned or tampered copies are rejected before they can change your vault.</li>
             <li><strong>Reload-proof sessions.</strong> Tabs, splits and per-tab scrollback survive a restart; SSH reconnects below the restored text.</li>
             <li><strong>Release notes in the app.</strong> What's New is pinned to a verified release commit and each entry is hash-checked before it renders.</li>
           </ul>
@@ -151,11 +149,9 @@
         <section class="section">
           <h3>3 · Your vault, your responsibility</h3>
           <ul class="list">
-            <li>Passwords and private keys are sealed in your vault with your vault password. If you lose the vault file or forget the password, the secrets are unrecoverable — by design. Keep your own backups.</li>
+            <li>Passwords and private keys are sealed in your vault with your PIN. If you lose the vault file or forget the PIN, the secrets are unrecoverable — keep your own backups.</li>
             <li>Refresh tokens and keys kept in the OS keychain are as safe as that keychain. Lock your machine.</li>
             <li>Agent forwarding can expose your keys to the remote host. Enable it per host, knowingly.</li>
-            <li>Reset is local-only: it unlinks sync and deletes the local backup, but leaves the remote copy untouched until you explicitly re-adopt it.</li>
-            <li>Sync documents are signed. Unsigned legacy copies are rejected by current builds — update every device, or restore a signed copy instead of mixing versions.</li>
           </ul>
         </section>
 
@@ -176,15 +172,12 @@
         </section>
 
         <section class="section">
-          <h3>5 · Sync bridge</h3>
+          <h3>5 · Local vault storage</h3>
           <p>
-            Sync is opt-in and self-hosted. The hosted testing instance at
-            <span class="mono">sync.lagitest.xyz</span> is experimental, may be reset, and is
-            provided without guarantees. For production use, deploy your own bridge from
-            <span class="mono">bridge/</span> — it takes minutes and costs nothing at hobby scale.
-            The bridge stores sealed credentials plus readable host metadata (labels, addresses,
-            usernames, notes and tags); it cannot decrypt the sealed fields and cannot help you
-            recover a lost vault password. Sync documents are signed with a key-derived MAC.
+            The vault and its encryption key live entirely on this device. Your 8-digit
+            PIN derives the key; the keychain entry (opt-in) adds the convenience of
+            auto-unlock. The file `vault.json.bak` is kept as a local backup after writes.
+            Reset requires the literal text `RESET` and erases the local vault and all backups.
           </p>
         </section>
 
@@ -202,10 +195,8 @@
         <section class="section">
           <h3>7 · Third parties</h3>
           <p>
-            Google Sign-In is used only to establish an identity for sync; Google’s own terms
-            and privacy policy apply when you sign in. Cloudflare hosts the bridge
-            infrastructure. OpenRouter is used only if you enable BYOK AI chat, and then only for
-            the messages you send. RuTerm is not affiliated with any of them.
+            OpenRouter is used only if you enable BYOK AI chat, and then only for the messages
+            you send. RuTerm is not affiliated with any of them.
           </p>
         </section>
 
@@ -224,9 +215,8 @@
           <h3>The short version</h3>
           <p>
             RuTerm does not collect telemetry, analytics or crash reports. Nothing leaves your
-            machine unless you turn on a feature that needs it: sync sends sealed credentials to a
-            bridge you can self-host, and BYOK AI chat sends your prompts to the provider whose key
-            you entered. Both are opt-in.
+            machine unless you turn on a feature that needs it: BYOK AI chat sends your prompts
+            to the provider whose key you entered. That is opt-in.
           </p>
         </section>
 
@@ -234,21 +224,12 @@
           <h3>Stored on this device</h3>
           <ul class="list">
             <li><strong>Vault file</strong> (<span class="mono">vault.json</span>) — your hosts and settings in readable JSON; passwords and private keys are sealed, not readable.</li>
-            <li><strong>Scrollback snapshots</strong> — the last lines of each terminal, in local storage as plain text. Never synced, erasable in Settings → Sessions, and deleted per tab when a tab closes.</li>
-            <li><strong>Keychain entries</strong> — refresh token (sync) and SSH key material, kept by the operating system, never inside the vault.</li>
-            <li><strong>Settings</strong> — theme, sidebar state, bridge URL. Local only, apart from what sync carries as vault fields.</li>
-            <li><strong>AI chat history</strong> — kept in this browser profile, redacted before it is written, and erased on lock, sign-out or account switch. Tool previews keep only the tool name.</li>
+            <li><strong>Scrollback snapshots</strong> — the last lines of each terminal, in local storage as plain text. Stays local, erasable in Settings → Sessions, and deleted per tab when a tab closes.</li>
+            <li><strong>Keychain entries</strong> — SSH key material and optional vault key, kept by the operating system, never inside the vault.</li>
+            <li><strong>Settings</strong> — theme, sidebar state, vault path. Local only.</li>
+            <li><strong>AI chat history</strong> — kept in this browser profile, redacted before it is written, and erased on lock or vault reset. Tool previews keep only the tool name.</li>
             <li><strong>BYOK API key</strong> — sealed in the vault like any other secret; the raw key is never returned to the webview.</li>
             <li><strong>Agent bridge token</strong> — held by Rust in a 0600 private file and passed to locally launched agents over loopback, never embedded in webview state.</li>
-          </ul>
-        </section>
-
-        <section class="section">
-          <h3>Sent to the bridge (only if you sign in)</h3>
-          <ul class="list">
-            <li>Your Google account email and device name — so the bridge knows which devices may pull revisions.</li>
-            <li>Sealed credential fields plus readable host metadata (labels, addresses, usernames, notes, tags) and a signed revision — the bridge cannot read passwords or keys, but the operator can read that metadata.</li>
-            <li>Google receives only the OAuth authorization exchange for sign-in, handled by the bridge; RuTerm requests <span class="mono">openid email profile</span> and nothing more.</li>
           </ul>
         </section>
 
@@ -265,7 +246,7 @@
           <h3>Your controls</h3>
           <ul class="list">
             <li>Use RuTerm fully offline in local mode — nothing is sent anywhere.</li>
-            <li>Sign out anytime in Settings to stop this device syncing and drop its refresh token.</li>
+            <li>Lock your vault anytime in Settings to drop the key from memory and close live sessions.</li>
             <li>Toggle scrollback off to erase stored snapshots; delete <span class="mono">vault.json</span> and the app state directory to erase everything else.</li>
           </ul>
           <p class="muted">Privacy questions: <span class="mono">{CONTACT_EMAIL}</span> (subject “privacy”).</p>
@@ -305,8 +286,7 @@
           <h3>Response times</h3>
           <p class="muted">
             This is a nights-and-weekends open-source project, not a support desk. Expect a
-            human reply within days, not hours. Sync issues self-hosted on your own bridge are
-            yours to debug — happy to review configurations though.
+            human reply within days, not hours.
           </p>
         </section>
 
@@ -315,7 +295,7 @@
           <h3>Open source on GitHub</h3>
           <p>
             RuTerm is developed in the open at <strong>github.com/dnysaz/ruterm-app</strong>.
-            The full source — desktop app, Rust engine, and the sync bridge — is MIT
+            The full source — desktop app, Rust engine — is MIT
             licensed and free to use, fork and learn from.
           </p>
           <div class="copy-row">
@@ -346,7 +326,7 @@
         <section class="section">
           <h3>What will be there</h3>
           <ul class="list">
-            <li>MIT-licensed source: desktop app, Rust engine (<span class="mono">rterm-core</span>), and the sync bridge (<span class="mono">bridge/</span>).</li>
+            <li>MIT-licensed source: desktop app, Rust engine (<span class="mono">rterm-core</span>).</li>
             <li>Roadmap: SSH-config import, SFTP browser, port forwarding, snippets, groups.</li>
             <li>Issues and discussions for bugs, ideas and contributions. Security reports go to <span class="mono">{CONTACT_EMAIL}</span>.</li>
           </ul>

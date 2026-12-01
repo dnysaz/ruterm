@@ -3,7 +3,6 @@
   import { app, bootstrap, setSoftReloadHandler } from '#lib/state.svelte';
   import { installShortcuts } from '#lib/keys';
   import { restoreTheme, restoreZoom } from '#lib/ui.svelte';
-  import Welcome from '#lib/components/Welcome.svelte';
   import Unlock from '#lib/components/Unlock.svelte';
   import VaultShell from '#lib/components/VaultShell.svelte';
 
@@ -13,7 +12,7 @@
    * keep their tabs and terminal state across a refresh.
    */
   function softReload() {
-    void bootstrap({ skipAuthRestore: true });
+    void bootstrap();
   }
 
   // A direct callback survives HMR cleanly; a window listener would leave the
@@ -39,8 +38,6 @@
       <div class="name">RuTerm<span class="caret" aria-hidden="true">_</span></div>
       <div class="muted small">Opening your vault…</div>
     </div>
-  {:else if app.screen === 'welcome'}
-    <Welcome />
   {:else if app.screen === 'setup' || app.screen === 'unlock'}
     <Unlock />
   {:else if app.screen === 'vault'}

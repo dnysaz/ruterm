@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { api, errorText, type ChatConfig, type ChatModel } from '#lib/api';
-  import { app, changeAccount, lock, notify, setRememberKey, signIn, signOut, syncNow } from '#lib/state.svelte';
+  import { app, lock, notify, setRememberKey } from '#lib/state.svelte';
   import { applyTheme, ui, type Theme } from '#lib/ui.svelte';
   import { isRestoreEnabled, setRestoreEnabled } from '#lib/scrollback';
   import Icon from './Icon.svelte';
-  import GoogleIcon from './GoogleIcon.svelte';
   import BackgroundSettings from './BackgroundSettings.svelte';
   import { newsState } from '#lib/news.svelte';
   import { openExternalLink } from '#lib/external';
@@ -156,28 +155,6 @@
     setRestoreEnabled(enabled);
   }
 
-  const account = $derived(app.status?.account ?? null);
-
-  const relativeLastSync = (iso: string | null | undefined): string => {
-    if (!iso) return 'never';
-    const then = new Date(iso);
-    if (Number.isNaN(then.getTime())) return 'never';
-    const secs = Math.max(0, Math.floor((Date.now() - then.getTime()) / 1000));
-    if (secs < 45) return 'just now';
-    const mins = Math.floor(secs / 60);
-    if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
-    const days = Math.floor(hours / 24);
-    if (days < 31) return `${days} day${days === 1 ? '' : 's'} ago`;
-    return then.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  };
-  const lastSyncAt = $derived(app.status?.last_synced_at ?? null);
-  const synced = $derived(
-    !!account && !!lastSyncAt && app.revision === (app.status?.synced_revision ?? -1),
-  );
-  const lastSyncText = $derived(relativeLastSync(lastSyncAt));
-
   onMount(() => {
     // Opening the page clears any stuck text selection from behind it
     // (WebKit keeps ::selection painted until something replaces it).
@@ -220,7 +197,7 @@
   <header class="page-head">
     <div class="titles">
       <h1>Settings</h1>
-      <p class="sub">Google sync, appearance and sessions — everything lives on this device.</p>
+      <p class="sub">Appearance and sessions — everything lives on this device.</p>
     </div>
     <span class="spacer"></span>
     {#if onclose}
@@ -232,102 +209,6 @@
 
   <div class="scroll" bind:this={settingsScroller}>
     <div class="column">
-
-      <section class="section">
-        <h2 class="section-title">Google and sync</h2>
-        <div class="group">
-          {#if account}
-            <div class="row">
-              {#if account.picture}
-                <img
-                  class="avatar avatar-img"
-                  src={account.picture}
-                  alt=""
-                  referrerpolicy="no-referrer"
-                />
-              {:else}
-                <span class="avatar">{(account.name ?? account.email).slice(0, 1).toUpperCase()}</span>
-              {/if}
-              <div class="cell">
-                <div class="strong">{account.name ?? account.email}</div>
-                <small>{account.email}</small>
-              </div>
-              <div class="account-actions">
-                <button class="btn sm" onclick={() => void changeAccount()}>Change account</button>
-                <button class="btn sm" onclick={() => void signOut()}>Sign out</button>
-              </div>
-            </div>
-            {#if account.sub}
-              <div class="row kv">
-                <span class="kv-label">Google ID</span>
-                <span class="value mono">{account.sub}</span>
-              </div>
-            {/if}
-          {:else}
-            <div class="row">
-              <div class="cell">
-                <div class="strong">Not signed in</div>
-                <small>Sign in once to start syncing this vault between your devices.</small>
-              </div>
-              <button class="btn sm primary google" onclick={() => void signIn()}>
-                <GoogleIcon size={16} />
-                Continue with Google
-              </button>
-            </div>
-          {/if}
-
-          <div class="row">
-            {#if account}
-              <span class="sync-badge" class:bad={!synced} aria-hidden="true">
-                {#if synced}
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  ><path d="M5.5 12.9l4.2 4.1L18.5 8.4" /></svg>
-                {:else}
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.6"
-                    stroke-linecap="round"
-                  ><path d="M7 7l10 10M17 7L7 17" /></svg>
-                {/if}
-              </span>
-              <div class="cell">
-                <div class="strong">{synced ? 'Synced' : 'Not synced'}</div>
-                <small>Last synced: {lastSyncText}</small>
-              </div>
-            {:else}
-              <span class="sync-badge off" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                ><path d="M6.5 12h11" /></svg>
-              </span>
-              <div class="cell">
-                <div class="strong">Sync is off</div>
-                <small>Sign in with Google to sync this vault between your devices.</small>
-              </div>
-            {/if}
-            <button class="btn sm" disabled={app.busy || !account} onclick={() => void syncNow()}>
-              <Icon name="sync" size={14} />
-              Sync now
-            </button>
-          </div>
-        </div>
-        <p class="hint">
-          Zero configuration — one tap signs in with Google and starts sync. Your refresh token
-          lives in the OS keychain on this device only.
-        </p>
-      </section>
 
       <section class="section">
         <h2 class="section-title">Appearance</h2>
@@ -541,7 +422,7 @@
         </div>
         <p class="hint chat-hint">
           Once a key is saved, a floating chat button appears in the bottom-right corner. The key
-          syncs encrypted to D1 like the rest of your vault. VPS control stays off until you enable
+          is sealed in the local vault on this device. VPS control stays off until you enable
           it above; “Always allow” applies only to the exact command and resets on restart.
         </p>
       </section>
@@ -566,7 +447,7 @@
         </div>
         <p class="hint">
           Off by default: terminal text can contain secrets. If enabled, the last lines are kept
-          as plain text in local storage (never synced) and erased on lock or sign-out.
+          as plain text in local storage and erased on lock or vault reset.
         </p>
       </section>
 
@@ -588,7 +469,7 @@
           <div class="row">
             <div class="cell">
               <div class="strong">Lock vault</div>
-              <small>Require your password again before opening hosts.</small>
+              <small>Require your PIN again before opening hosts.</small>
             </div>
             <button class="btn sm danger" onclick={() => void lock()}>
               <Icon name="lock" size={14} />
@@ -612,8 +493,8 @@
           </div>
         </div>
         <p class="hint">
-          Anyone who can unlock this device account could then open your vault without the
-          passphrase. Turn this off to remove the saved key at any time.
+          Anyone who can unlock this device could then open your vault without the
+          PIN. Turn this off to remove the saved key at any time.
         </p>
       </section>
 
@@ -625,7 +506,7 @@
               <div class="strong">RuTerm {version}</div>
               <small>
                 Tauri and Svelte with a Rust core. The vault stays in a JSON document on this
-                device and on the RuTerm sync bridge, where it is only ever ciphertext.
+                device only, with secrets sealed as ciphertext.
               </small>
             </div>
           </div>
@@ -766,43 +647,6 @@
     color: var(--text-tertiary);
   }
 
-  .avatar-img {
-    display: block;
-    object-fit: cover;
-    border-radius: 50%;
-  }
-  .account-actions {
-    display: flex;
-    gap: 6px;
-    flex: 0 0 auto;
-  }
-  .google {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .sync-badge {
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: color-mix(in srgb, var(--ok) 15%, transparent);
-    color: var(--ok);
-  }
-  .sync-badge.bad {
-    background: color-mix(in srgb, var(--bad) 13%, transparent);
-    color: var(--bad);
-  }
-  .sync-badge.off {
-    background: color-mix(in srgb, var(--text) 7%, transparent);
-    color: var(--text-tertiary);
-  }
-  .sync-badge svg {
-    width: 15px;
-    height: 15px;
-  }
   .kv {
     align-items: baseline;
   }

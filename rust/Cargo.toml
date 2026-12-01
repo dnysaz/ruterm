@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/rterm-core", "crates/rterm-server", "crates/rterm-cli"]
+members = ["crates/rterm-core", "crates/rterm-cli"]
 
 [workspace.package]
 version = "0.1.0"

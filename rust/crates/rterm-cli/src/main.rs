@@ -6,11 +6,15 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use clap::{Args, Parser, Subcommand};
 use rterm_core::crypto;
 use rterm_core::model::{AuthMethod, Host, Identity, IdentityKind, Vault};
-use rterm_core::ssh::{self, HostKeyPolicy, SshEvent, SshTarget, TermSize};
+use rterm_core::ssh::{self, SshEvent, SshTarget, TermSize};
 use uuid::Uuid;
 
 #[derive(Parser)]
-#[command(name = "rterm", version, about = "rterm - SSH client engine (CLI test harness)")]
+#[command(
+    name = "rterm",
+    version,
+    about = "rterm - SSH client engine (CLI test harness)"
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -54,9 +58,6 @@ struct CommonArgs {
     key: Option<PathBuf>,
     #[arg(long, env = "RTERM_KEY_PASSPHRASE")]
     key_passphrase: Option<String>,
-    /// Skip host key verification (first connection only!).
-    #[arg(long)]
-    insecure: bool,
     #[arg(long)]
     fingerprint: Option<String>,
     #[arg(long, default_value = "xterm-256color")]
@@ -140,9 +141,6 @@ fn build_target(args: &CommonArgs) -> anyhow::Result<SshTarget> {
 
     let mut target = SshTarget::from_host(&host, identity.as_ref());
     target.term = args.term.clone();
-    if args.insecure {
-        target.host_key_policy = HostKeyPolicy::AcceptAll;
-    }
     Ok(target)
 }
 

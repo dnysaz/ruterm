@@ -1,26 +1,32 @@
 # Architecture
 
+RuTerm is local-only: one encrypted JSON vault on the device, no account, no
+cloud, no sync server. The only network listeners are outbound SSH/SFTP
+connections you start and an optional loopback MCP bridge for local AI agents.
+
 ## Layers
 
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ Svelte 5 UI (desktop/src)                                │
-│  Welcome → Unlock/Setup → VaultShell → Terminal/Settings │
+│  Setup/Unlock (PIN) → VaultShell → Terminal/Settings     │
 └───────────────▲──────────────────────────────────────────┘
                 │ invoke(command)        event: ssh://<id>
 ┌───────────────┴──────────────────────────────────────────┐
 │ Tauri command layer (desktop/src-tauri)                  │
-│  auth · vault · sync · ssh · keychain · atomic JSON      │
+│  vault · ssh · SFTP · chat · keychain · atomic JSON      │
 └───────────────▲──────────────────────────────────────────┘
                 │ crate path dependency
 ┌───────────────┴──────────────────────────────────────────┐
 │ rterm-core (Rust)                                        │
-│  model (Vault/merge) · crypto · ssh (russh) · bridge · oauth│
+│  model · crypto · ssh (russh)                            │
 └──────────────────────────────────────────────────────────┘
 ```
 
-There is no FFI/JNI/ObjC bridge: the frontend calls Rust directly through
-Tauri, so `rterm-ffi` (a React Native-era artifact) has been removed.
+The frontend calls Rust directly through Tauri. There is no native FFI/JNI/ObjC
+layer. The local MCP bridge (`crate::mcp::Bridge` in `desktop/src-tauri/src/mcp.rs`)
+is a separate loopback HTTP endpoint for installed agents; it is not a cloud
+bridge and does not leave the machine.
 
 ## State in the Rust process
 
@@ -32,7 +38,6 @@ Tauri, so `rterm-ffi` (a React Native-era artifact) has been removed.
 | `vault` | `Vault` **plaintext** while open (secrets already decrypted) |
 | `key` | Vault `SecretKey` (32 bytes) derived with Argon2id |
 | `kdf` | `KdfParams` from the file, used when rewriting |
-| `session` | access token, refresh token, Google account, `expires_at` |
 | `ssh` | `HashMap<session_id, SshHandle>` for input/resize/close |
 
 The file never stores plaintext secrets; `vault.json` always contains the
@@ -51,19 +56,7 @@ Summary:
 - `AuthMethod`: `Password`, `Key { identity_id, passphrase }`, `Agent`,
   `KeyboardInteractive`
 - `Identity { id, label, private_key, passphrase, kind, fingerprint, … }`
-- All entities carry `updated_at` + `deleted` for merge.
-
-### Merge (LWW + tombstone)
-
-`Vault::merge(&other)` compares entity by entity on `id`:
-
-- present on only one side → keep it
-- present on both → the newer `updated_at` wins
-- `deleted: true` beats a non-deleted version when it is newer,
-  so deletions do not "come back to life" after sync.
-
-Because secrets are sealed before merging, ciphertext rides along with its
-metadata — merging requires no key.
+- All entities carry `updated_at` + `deleted` so local history stays ordered.
 
 ## Field-level encryption
 
@@ -78,23 +71,27 @@ enc:v1:<nonce_b64>:<ciphertext_b64>
 - Sealed: host passwords, keyboard-interactive passwords, `private_key`,
   `passphrase`. Everything else stays readable so the file can be `jq`-ed,
   diffed and reviewed.
-- The `rterm-canary-v1` canary is sealed in the local file to detect a wrong
-  passphrase without decrypting the whole vault.
+- The `rterm-canary-v1` canary is sealed in the local file to detect a wrong PIN
+  without decrypting the whole vault.
 
-### Key handling & keychain
+### PIN, key derivation and keychain
 
 ```
-passphrase ──Argon2id(salt, m=19MiB, t=2, p=1)──► SecretKey(32B)
+8-digit PIN ──Argon2id(salt, m=19MiB, t=2, p=1)──► SecretKey(32B)
                                                    │
                      ┌─────────────────────────────┴──────────────┐
                      ▼                                            ▼
-         OS keychain: service "app.rterm",          seal each field
-         account "vault-key"                       (enc:v1:…)
+         OS keychain: service "app.rterm",            seal each field
+         account "vault-key"                          (enc:v1:…)
 ```
 
-Google refresh token: keychain `account = "oauth-refresh"`, profile account at
-`account = "account"`. The access token lives only in memory and is refreshed
-automatically 60 seconds before expiry.
+- First run asks for `Create PIN` and `Verify PIN`; later launches ask for one
+  `PIN`. The PIN must be exactly 8 digits.
+- The keychain entry is opt-in (`Remember key`). Clearing it never deletes the
+  vault; it only removes the convenience of unlocking without typing the PIN.
+- Reset is destructive and requires the literal text `RESET`. It replaces the
+  local vault and removes local backups. There is no recovery shortcut and no
+  default PIN.
 
 ## Local storage
 
@@ -104,39 +101,8 @@ automatically 60 seconds before expiry.
 2. write `vault.json.tmp` + `sync_all()`
 3. `rename(tmp → vault.json)`
 
-`settings.json` stores `google_client_id`, `bridge_url`, and `device_id`
-(a per-install UUID). `bridge_url` may be empty — when it is, sync is disabled
-(local mode keeps working); official releases inject it via `RTERM_BRIDGE_URL`
-at build time.
-
-## Bridge sync (Worker + D1)
-
-`rterm-core::bridge::BridgeClient` + `bridge/` (Cloudflare Worker, TypeScript)
-
-1. Sign-in: OAuth PKCE + loopback as usual, but the `code` goes to
-   `POST /v1/auth/google` (not to Google). The bridge exchanges it with Google
-   server-side and issues a RuTerm session (HS256 JWT, 1 hour + a rotating
-   refresh token; SHA-256 hash in D1).
-2. `fetch_json()` — `GET /v1/vault` → `{ revision, blob, updated_at }`.
-   `revision == 0` or an empty `blob` → no vault yet.
-3. `sync_json(local)`:
-   - `merged = local.vault.merge(&remote.vault)` (LWW)
-   - `PUT /v1/vault` with `base_revision`; `409` → refetch and retry
-     (max 4 attempts).
-4. The merged result is written atomically locally, then the plaintext
-   `Vault` replaces the in-memory state.
-
-The D1 blob is a `JsonSyncDoc` (`kdf` + `canary` + a vault with `enc:v1:`
-sealed secrets). Neither is secret (the salt only defeats precomputation, the
-canary is already ciphertext), and their presence lets a **new device** derive
-the same key from the same passphrase and then open the vault via
-`vault_adopt_remote`.
-
-The vault key itself never syncs — the passphrase **must be identical** on every
-device. If it differs, `open_vault` fails and sync is aborted without touching
-local data. Secret fields are ciphertext on the server, but host metadata is
-plain JSON and readable by the operator (credential-encrypted sync, not
-zero-knowledge). Deploy: `bridge/README.md`, details: `docs/SYNC.md`.
+`settings.json` stores `device_id` (a per-install UUID), `key_saved`, and UI
+preferences. Nothing in it authenticates to a remote service.
 
 ## SSH sessions
 
@@ -157,32 +123,45 @@ zero-knowledge). Deploy: `bridge/README.md`, details: `docs/SYNC.md`.
 - TOFU: `connected.fingerprint` is stored into `host.host_key_fingerprint` by
   the UI; subsequent connections use `HostKeyPolicy::Pinned`.
 
+## Local MCP bridge and AI chat
+
+- `mcp::Bridge::start` binds `127.0.0.1` with a random per-launch token and
+  validates `Host`/`Origin` before serving local agents. The token is written
+  to a Rust-owned 0600 config file under `~/.ruterm/agents/<id>/`, never exposed
+  as webview state.
+- BYOK OpenRouter keys are sealed in the vault. Rust returns the placeholder
+  `__RTERM_SEALED__` to the renderer; the raw key never crosses IPC.
+- `Test connection` performs a real completion and reports
+  `Connected — AI replied: Hello World!`.
+- Chat history is kept in `localStorage` on this device and cleared on lock or
+  vault reset.
+
 ## Tauri commands
 
 | Command | Purpose |
 | --- | --- |
-| `app_status` | summary: vault present/open, account, device id |
+| `app_status` | summary: vault present/open, key saved, device id |
 | `app_version` | crate version |
-| `auth_sign_in` | OAuth PKCE + loopback, stores the refresh token |
-| `auth_restore` | silent login from the keychain |
-| `auth_sign_out` | deletes the tokens |
-| `vault_create` | new KDF, canary, writes an empty vault |
-| `vault_unlock` | derive key + verify the canary |
-| `vault_try_auto_unlock` | opens with the keychain key |
+| `vault_create` | new KDF, canary, writes an empty vault from an 8-digit PIN |
+| `vault_unlock` | derive key from PIN + verify the canary |
+| `vault_reset` | erase the local vault and create a new one after typed `RESET` |
+| `vault_try_auto_unlock` | open with the optional keychain key |
 | `vault_lock` | forget the in-memory key + vault |
 | `vault_get` | fetch the plaintext vault |
 | `vault_save` | seal + atomic write + bump the revision |
-| `vault_sync` | merge + push to the bridge |
 | `ssh_open` / `ssh_write` / `ssh_resize` / `ssh_close` | session lifecycle |
 | `ssh_keygen` | generate Ed25519/ECDSA keys into the vault |
+| `chat_*` / `mcp_*` | local BYOK chat and loopback agent bridge |
 
 ## Design decisions
 
-- **One JSON document** = one unit of sync. No per-host files, no database.
-  Easy to back up, easy to inspect.
-- **Field-level**, not whole-file encryption: the host structure stays
-  readable (auditing, `jq`) while credentials remain ciphertext.
-- **One OAuth client** of type *Desktop app* with PKCE + loopback; the client
-  secret Google demands at the token endpoint is kept in the bridge
-  (`wrangler secret`), never in the app or the repository.
-- **Desktop first**: Tauri on macOS only needs Command Line Tools.
+- **One JSON document** = one local unit of backup. No per-host files, no
+  database, no remote replica. Easy to back up, easy to inspect.
+- **Field-level**, not whole-file encryption: the host structure stays readable
+  (auditing, `jq`) while credentials remain ciphertext.
+- **PIN-only**, exactly 8 digits, derived locally with Argon2id. No OAuth, no
+  account identity, no default/legacy PIN.
+- **Strict CSP**: production and dev use `script-src 'self'`; the bootstrap is
+  an external `desktop/static/bootstrap.js` file, not inline script.
+- **Desktop first**: Tauri on macOS needs only Command Line Tools; Windows and
+  Linux bundles come from CI.

@@ -54,8 +54,8 @@ npm run tauri build
 Output:
 
 - macOS: `desktop/src-tauri/target/release/bundle/macos/rterm.app`
-  and `…/dmg/rterm_0.1.0_<arch>.dmg`
-- Windows: `…\bundle\msi\rterm_0.1.0_x64_en-US.msi`
+  and `…/dmg/rterm_<version>_<arch>.dmg`
+- Windows: `…\bundle\msi\rterm_<version>_x64_en-US.msi`
 - Linux: `…/bundle/deb/*.deb`, `…/bundle/appimage/*.AppImage`
 
 Cross-OS bundles cannot be produced from one machine: Tauri uses the native
@@ -92,7 +92,7 @@ npm run tauri icon static/app-icon.png
 
 ```bash
 cd ~/Desktop/rterm/rust
-cargo test --workspace          # unit tests for model/crypto/bridge
+cargo test --workspace          # unit tests for model/crypto/ssh
 cargo build -p rterm-cli        # terminal harness
 ```
 
@@ -131,11 +131,11 @@ immediately.
 | Windows | `%APPDATA%\app.rterm\` |
 | Linux | `~/.local/share/app.rterm/` |
 
-Contents: `vault.json`, `vault.json.bak`, `settings.json`. The keychain stores
-`vault-key`, `sync-refresh`, `account`.
+Contents: `vault.json`, `vault.json.bak`, `settings.json`. The only keychain
+entry is the optional `vault-key` used for auto-unlock.
 
-Deleting that folder = a full reset (the bridge-side vault remains; sign in
-again and sync to re-download it).
+Deleting that folder = a full reset. There is no cloud copy to re-download; keep
+your own backup if you want to keep the vault.
 
 ## Common problems
 
@@ -147,7 +147,6 @@ again and sync to re-download it).
 | `webkit2gtk-4.0 not found` | you need WebKitGTK **4.1** (Tauri v2) |
 | Blank window | check the Vite console; usually an import error in Svelte |
 | `npm run tauri dev` fails at `beforeDevCommand` | `npm install` hasn't been run |
-| Google sign-in: `redirect_uri_mismatch` | the client is not a *Desktop app* — see `GOOGLE_OAUTH.md` |
 | Slow build / OOM | `cargo build -j 2`, or cut down to release builds |
 
 ## Releasing (GitHub Actions)
@@ -156,8 +155,8 @@ The repository ships a `.github/workflows/release.yml` that builds all three
 installers from a version tag and uploads them to a **draft** GitHub Release:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 Produced artifacts:
@@ -184,4 +183,4 @@ The Android/iOS targets are deliberately deferred: they need the Android
 SDK/NDK + `rustup target add aarch64-linux-android`, and a full Xcode for iOS.
 The Tauri v2 structure is already in place
 (`#[cfg_attr(mobile, tauri::mobile_entry_point)]`), but there is no mobile
-config, icon set, or mobile-specific OAuth redirect yet.
+config or icon set yet.

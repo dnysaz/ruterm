@@ -4209,7 +4209,7 @@ dependencies = [
 
 [[package]]
 name = "rterm-app"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -4238,15 +4238,11 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "getrandom 0.2.17",
- "hex",
- "open",
  "rand 0.8.8",
- "reqwest 0.12.28",
  "russh",
  "russh-sftp",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

@@ -36,9 +36,9 @@
 
   /** Stable per-process conversation id; never persisted by Rust. */
   const SESSION = 'ruterm-drawer';
-  /** Chat history lives in this browser profile, scoped to the signed-in account. */
+  /** Chat history lives in this browser profile on this device only. */
   const HISTORY_KEY = 'rterm:ai-chat:history:v1';
-  /** Prefix sweep also catches older/newer history versions and other accounts. */
+  /** Prefix sweep also catches older/newer history versions. */
   const HISTORY_PREFIX = HISTORY_KEY.replace(/:v\d+$/, '');
 
   interface Bubble {
@@ -48,8 +48,7 @@
   }
 
   function historyKey() {
-    const email = app.status?.account?.email ?? 'local';
-    return `${HISTORY_KEY}:${email}`;
+    return `${HISTORY_KEY}:local`;
   }
 
   function isBubble(value: unknown): value is Bubble {
@@ -396,8 +395,8 @@
 
     const onUpdated = () => void refreshConfig();
     const onClearHistory = () => {
-      // Lock / sign-out / account change: forget every account's chat, not just
-      // the active one, and stop work that could re-persist a stale snapshot.
+      // Lock / vault reset: forget the chat and stop work that could re-persist
+      // a stale snapshot.
       if (saveTimer) clearTimeout(saveTimer);
       if (copyTimer) clearTimeout(copyTimer);
       saveTimer = null;
@@ -446,7 +445,7 @@
   $effect(() => {
     const key = historyKey();
     if (!hydrated || key === loadedKey) return;
-    // A different account must never inherit the previous account's chat.
+    // History is keyed locally; reload it when the key ever changes.
     loadedKey = key;
     loadHistory(key);
   });

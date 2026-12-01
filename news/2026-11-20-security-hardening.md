@@ -8,7 +8,7 @@ wrong — lost keys, crossed wires between tabs, and secrets ending up in logs.
 If a saved key ever fails to open the vault because of a temporary error, the app
 used to assume there was no key at all and delete it. It now checks whether the
 key is actually there first, and only clears the setting when it really is gone.
-A genuine wrong passphrase still tells you so instead of silently forgetting you.
+A genuine wrong PIN still tells you so instead of silently forgetting you.
 
 ## SFTP tabs mind their own business
 
@@ -32,28 +32,21 @@ the path is constructed from the folder you actually opened, and odd names
 
 ## Secrets stay out of logs
 
-Passwords, private keys and key passphrases now redact themselves when Rust
+Passwords, private keys and vault secrets now redact themselves when Rust
 prints them for debugging. Exported vault/settings JSON is written with owner-
-only permissions instead of the system default. Remote vaults are structurally
-validated before they touch disk, both when adopting a synced vault and after a
-sync merge.
+only permissions instead of the system default. Local vaults are structurally
+validated before they touch disk.
 
-## Sync and sign-in got steadier
+## Local-first correctness
 
-- Concurrent token refresh can no longer leave an orphaned refresh token behind.
-- Rate limiting no longer trusts a client-supplied forwarding header.
+- Local vault writes and key handling are validated before they touch disk.
 - A malformed vault size limit fails closed instead of turning the limit off.
-- Google sign-in responses that aren't valid JSON are handled instead of
-  producing an unhandled error.
-- CORS now only accepts origins you explicitly configure.
 
 ## We also fixed our wording
 
-The bridge sync is **credential-encrypted**, not zero-knowledge: passwords,
-private keys and secret note fields are sealed on your device, but host metadata
-such as addresses and usernames is plain JSON on the server. The old
-"even the operator cannot read the contents" claim was simply not true, and has
-been corrected everywhere it appeared.
+The vault is now local-only: it holds your hosts, notes and settings on this
+device, with credentials sealed on your device. There is no remote copy to
+trust, so no remote validation or sync signing is needed.
 
 ---
 

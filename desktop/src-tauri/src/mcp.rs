@@ -55,16 +55,6 @@ enum ConfirmOutcome {
     Always,
 }
 
-/// Payload sent to the webview when an agent asks to run a risky command.
-#[derive(serde::Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfirmRequest {
-    pub id: String,
-    pub session: String,
-    pub command: String,
-    pub reason: String,
-}
-
 /// One long-running remote command being streamed to an agent.
 struct StreamJob {
     session: String,

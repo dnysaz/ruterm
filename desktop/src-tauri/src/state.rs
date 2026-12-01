@@ -1,8 +1,7 @@
-//! Shared application state: unlocked vault, Google session, live SSH handles.
+//! Shared application state: unlocked vault and live SSH/SFTP handles.
 
 use rterm_core::crypto::{KdfParams, SecretKey};
 use rterm_core::model::{Identity, Vault};
-use rterm_core::oauth::GoogleAccount;
 use rterm_core::sftp::SftpConnection;
 use rterm_core::ssh::{SshHandle, SshTarget};
 use std::collections::{HashMap, HashSet};
@@ -14,15 +13,6 @@ use uuid::Uuid;
 use crate::store::AppSettings;
 
 const KEYRING_SERVICE: &str = "app.rterm";
-
-#[derive(Clone)]
-pub struct Session {
-    pub access_token: String,
-    pub refresh_token: String,
-    pub account: GoogleAccount,
-    /// Unix seconds.
-    pub expires_at: i64,
-}
 
 pub struct Paths {
     pub vault: PathBuf,
@@ -56,16 +46,6 @@ impl LocalFileHandle {
             capability: Some(capability.to_string()),
         }
     }
-}
-
-/// Stable, privacy-neutral identity for the signed-in Google account. `sub` is
-/// preferred; older bridges did not return it, so a normalised email is used.
-pub fn account_identity(account: &GoogleAccount) -> String {
-    let sub = account.sub.trim();
-    if !sub.is_empty() {
-        return sub.to_string();
-    }
-    account.email.trim().to_ascii_lowercase()
 }
 
 /// One entry per live or recently finished session: a small rolling buffer of
@@ -124,7 +104,6 @@ pub struct AppState {
     /// Plaintext vault in memory (secrets decrypted).
     pub vault: RwLock<Option<Vault>>,
     pub revision: RwLock<i64>,
-    pub session: RwLock<Option<Session>>,
     pub ssh: Mutex<HashMap<String, SshHandle>>,
     pub local: crate::local::LocalSessions,
     /// Live SFTP sessions, keyed by SFTP tab id. Tokio mutex: every SFTP
@@ -171,7 +150,6 @@ impl AppState {
             kdf: RwLock::new(None),
             vault: RwLock::new(None),
             revision: RwLock::new(0),
-            session: RwLock::new(None),
             ssh: Mutex::new(HashMap::new()),
             local: Mutex::new(HashMap::new()),
             sftp: tokio::sync::Mutex::new(HashMap::new()),
@@ -189,40 +167,6 @@ impl AppState {
         }
     }
 
-    pub async fn client_id(&self) -> Result<String, String> {
-        let settings = self.settings_rw.read().await;
-        if settings.google_client_id.trim().is_empty() {
-            return Err("Google sign-in is not configured in this build".into());
-        }
-        Ok(settings.google_client_id.trim().to_string())
-    }
-
-    /// Base URL of the RuTerm bridge. Resolution order: `bridge_url` in
-    /// settings.json (self-hosted), else the `RTERM_BRIDGE_URL` baked in at
-    /// build time (official releases). Empty means sync is unavailable but
-    /// the local vault keeps working.
-    ///
-    /// This value decides where OAuth codes, refresh tokens and the encrypted
-    /// vault are sent, so it is validated before every use (F-02). Plain HTTP
-    /// is only accepted for a loopback bridge in debug builds.
-    pub async fn bridge_url(&self) -> Result<String, String> {
-        let settings = self.settings_rw.read().await;
-        let local = settings.bridge_url.trim();
-        let candidate = if !local.is_empty() {
-            local
-        } else if let Some(env_url) = option_env!("RTERM_BRIDGE_URL")
-            .map(str::trim)
-            .filter(|v| !v.is_empty())
-        {
-            env_url
-        } else {
-            return Err(
-                "Sync bridge is not configured yet — local vault still works offline".into(),
-            );
-        };
-        validate_bridge_url(candidate)
-    }
-
     pub async fn unlocked_key(&self) -> Result<SecretKey, String> {
         self.key
             .read()
@@ -238,32 +182,6 @@ impl AppState {
             .clone()
             .ok_or_else(|| "Vault is locked".to_string())
     }
-}
-
-/// Rejects URLs that would leak OAuth material or the synced vault to a
-/// plaintext or attacker-controlled endpoint.
-pub fn validate_bridge_url(value: &str) -> Result<String, String> {
-    if value.trim().is_empty() {
-        return Ok(String::new());
-    }
-    let url =
-        tauri::Url::parse(value).map_err(|_| "Bridge URL must be an absolute URL".to_string())?;
-    match url.scheme() {
-        "https" => {}
-        "http" if cfg!(debug_assertions) => {
-            let host = url.host_str().unwrap_or("");
-            if host != "127.0.0.1" && host != "localhost" {
-                return Err(
-                    "A plaintext bridge URL is only allowed on loopback in debug builds".into(),
-                );
-            }
-        }
-        other => return Err(format!("Unsupported bridge URL scheme: {other}")),
-    }
-    if !url.username().is_empty() || url.password().is_some() {
-        return Err("Bridge URL must not contain credentials".into());
-    }
-    Ok(value.trim_end_matches('/').to_string())
 }
 
 // --------------------------------------------------------------- keychain
@@ -287,7 +205,3 @@ pub fn keyring_delete(account: &str) {
 }
 
 pub const KEY_VAULT: &str = "vault-key";
-/// RuTerm bridge refresh token (rotated on every use).
-pub const KEY_SYNC: &str = "sync-refresh";
-/// Legacy Google Drive refresh token — deleted on sign-out; never used.
-pub const KEY_OAUTH: &str = "oauth-refresh";

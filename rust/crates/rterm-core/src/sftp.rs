@@ -14,12 +14,12 @@
 use std::{ops::Deref, path::Path};
 
 pub use russh_sftp::client::SftpSession;
-use russh_sftp::client::{RawSftpSession, error::Error as SftpError};
+use russh_sftp::client::{error::Error as SftpError, RawSftpSession};
 use russh_sftp::protocol::{File, FileAttributes, StatusCode};
 use serde::Serialize;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, copy};
+use tokio::io::{copy, AsyncReadExt, AsyncWriteExt};
 
-use crate::ssh::{SshError, SshSessionHandle, SshTarget, connect_and_authenticate};
+use crate::ssh::{connect_and_authenticate, SshError, SshSessionHandle, SshTarget};
 
 /// One directory entry, shipped to the UI.
 #[derive(Serialize, Clone, Debug)]
@@ -70,8 +70,16 @@ fn mode_string(mode: Option<u32>) -> Option<String> {
         };
         let has_exec = m & (1 << shift) != 0;
         let special = m & (1 << special_bit) != 0;
-        out.push(if m & (1 << (shift + 2)) != 0 { 'r' } else { '-' });
-        out.push(if m & (1 << (shift + 1)) != 0 { 'w' } else { '-' });
+        out.push(if m & (1 << (shift + 2)) != 0 {
+            'r'
+        } else {
+            '-'
+        });
+        out.push(if m & (1 << (shift + 1)) != 0 {
+            'w'
+        } else {
+            '-'
+        });
         out.push(match (has_exec, special, shift) {
             (true, true, 0) => 't',
             (false, true, 0) => 'T',
@@ -267,7 +275,9 @@ fn valid_filename(name: &str) -> bool {
 /// no server-supplied path is ever used.
 fn entry_from_file(dir: &str, file: &File) -> Result<SftpEntry, SshError> {
     if !valid_filename(&file.filename) {
-        return Err(SshError::Request("invalid filename in directory listing".into()));
+        return Err(SshError::Request(
+            "invalid filename in directory listing".into(),
+        ));
     }
     let attrs: &FileAttributes = &file.attrs;
     Ok(SftpEntry {
@@ -296,7 +306,8 @@ fn accept_entry(
     *total_bytes = total_bytes
         .saturating_add(entry.name.len())
         .saturating_add(entry.path.len());
-    if entry.name.len() > MAX_DIR_NAME_BYTES || *total_bytes > MAX_DIR_ENTRIES * MAX_DIR_NAME_BYTES {
+    if entry.name.len() > MAX_DIR_NAME_BYTES || *total_bytes > MAX_DIR_ENTRIES * MAX_DIR_NAME_BYTES
+    {
         return Err(SshError::LimitExceeded(
             "directory listing is too large".into(),
         ));
@@ -405,7 +416,9 @@ fn remove_recursive<'a>(
                 charge_delete(budget)?;
                 // Never let a hostile server escape the tree via a crafted name.
                 if !valid_filename(&file.filename) {
-                    return Err(SshError::Request("invalid filename in directory listing".into()));
+                    return Err(SshError::Request(
+                        "invalid filename in directory listing".into(),
+                    ));
                 }
                 let child = join_path(path, &file.filename);
                 if file.attrs.is_dir() && !file.attrs.is_symlink() {
@@ -728,7 +741,7 @@ mod tests {
         server::{Handler, StatusReply},
     };
     use std::sync::{Arc, Mutex};
-    use tokio::io::{AsyncRead, AsyncWrite, duplex};
+    use tokio::io::{duplex, AsyncRead, AsyncWrite};
 
     fn wire_file(name: &str, permissions: Option<u32>) -> File {
         File {
@@ -925,7 +938,10 @@ mod tests {
         let raw = RawSftpSession::new(client);
         raw.set_timeout(1);
         let task = tokio::spawn(async move {
-            assert!(matches!(read_wire_packet(&mut server).await, Packet::Init(_)));
+            assert!(matches!(
+                read_wire_packet(&mut server).await,
+                Packet::Init(_)
+            ));
             write_wire_packet(&mut server, Packet::Version(Version::new())).await;
             // Swallow OPENDIR but never answer it.
             let _ = read_wire_packet(&mut server).await;
@@ -934,7 +950,10 @@ mod tests {
         raw.init().await.expect("sftp init");
         let err = raw_list_dir(&raw, "/remote").await.unwrap_err();
         task.abort();
-        assert!(matches!(&err, SshError::Request(m) if m.contains("Timeout")), "{err:?}");
+        assert!(
+            matches!(&err, SshError::Request(m) if m.contains("Timeout")),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
@@ -943,7 +962,10 @@ mod tests {
         let raw = RawSftpSession::new(client);
         raw.set_timeout(1);
         let task = tokio::spawn(async move {
-            assert!(matches!(read_wire_packet(&mut server).await, Packet::Init(_)));
+            assert!(matches!(
+                read_wire_packet(&mut server).await,
+                Packet::Init(_)
+            ));
             write_wire_packet(&mut server, Packet::Version(Version::new())).await;
 
             let open = read_wire_packet(&mut server).await;
@@ -957,7 +979,10 @@ mod tests {
             )
             .await;
 
-            assert!(matches!(read_wire_packet(&mut server).await, Packet::ReadDir(_)));
+            assert!(matches!(
+                read_wire_packet(&mut server).await,
+                Packet::ReadDir(_)
+            ));
             write_wire_packet(
                 &mut server,
                 Packet::Status(Status {
@@ -971,13 +996,20 @@ mod tests {
 
             // Answer CLOSE correctly so only the mismatched READDIR times out.
             let close = read_wire_packet(&mut server).await;
-            write_wire_packet(&mut server, Packet::Status(ok_status(close.get_request_id()))).await;
+            write_wire_packet(
+                &mut server,
+                Packet::Status(ok_status(close.get_request_id())),
+            )
+            .await;
             std::future::pending::<()>().await;
         });
         raw.init().await.expect("sftp init");
         let err = raw_list_dir(&raw, "/remote").await.unwrap_err();
         task.abort();
-        assert!(matches!(&err, SshError::Request(m) if m.contains("Timeout")), "{err:?}");
+        assert!(
+            matches!(&err, SshError::Request(m) if m.contains("Timeout")),
+            "{err:?}"
+        );
     }
 
     #[test]

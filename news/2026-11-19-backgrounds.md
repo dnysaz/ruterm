@@ -5,7 +5,7 @@ Settings → Background now lets you set the backdrop for the whole app:
 - **8 bundled photos** and **6 subtle patterns** (dots, blueprint, diagonal,
   accent dots, scanlines, grid).
 - **Your image**: upload your own photo — it's downscaled locally, stored on
-  this device only (never synced, never uploaded anywhere), and can be swapped
+  this device only (stays here, never uploaded anywhere), and can be swapped
   or deleted any time via the × on its thumbnail.
 - Two **Frost sliders** (Frost & Terminal). *Frost* controls the hero-card
   blur; *Terminal* makes the terminal backdrop translucent so the backdrop

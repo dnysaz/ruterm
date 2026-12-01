@@ -1,85 +1,70 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import {
-    adoptRemote,
     app,
-    changeAccount,
     createVault,
     resetVault,
     setRememberKey,
-    signIn,
     unlock,
     unlockWithSavedKey,
   } from '#lib/state.svelte';
-  import GoogleIcon from './GoogleIcon.svelte';
 
   const isSetup = $derived(!app.status?.has_vault);
-  const signedIn = $derived(app.status?.signed_in === true);
-  const accountEmail = $derived(app.status?.account?.email ?? '');
 
-  let adopting = $state(false);
-  let passphrase = $state('');
-  let confirm = $state('');
+  let pin = $state('');
+  let verify = $state('');
   let localError = $state('');
   let showRecovery = $state(false);
-  let resetPassphrase = $state('');
-  let resetConfirm = $state('');
+  let resetPin = $state('');
+  let resetVerify = $state('');
   let resetToken = $state('');
   let resetError = $state('');
 
-  const title = $derived(
-    adopting ? 'Retrieve from the sync bridge' : isSetup ? 'Create your vault' : 'Unlock your vault',
-  );
+  function digits(value: string, max = 8) {
+    return value.replace(/\D/g, '').slice(0, max);
+  }
+
+  function validPin(value: string) {
+    return /^\d{8}$/.test(value);
+  }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     localError = '';
 
-    if (passphrase.length < 8) {
-      localError = 'Use at least 8 characters.';
+    if (!validPin(pin)) {
+      localError = 'PIN must be exactly 8 digits.';
       return;
     }
-    if (isSetup && !adopting && passphrase !== confirm) {
-      localError = 'The passphrases do not match.';
+    if (isSetup && pin !== verify) {
+      localError = 'The PINs do not match.';
       return;
     }
 
-    if (adopting) {
-      await adoptRemote(passphrase);
-    } else if (isSetup) {
-      await createVault(passphrase);
-    } else {
-      await unlock(passphrase);
-    }
+    if (isSetup) await createVault(pin);
+    else await unlock(pin);
 
-    passphrase = '';
-    confirm = '';
-  }
-
-  function switchToAdopt() {
-    adopting = true;
-    passphrase = '';
-    confirm = '';
-    localError = '';
+    pin = '';
+    verify = '';
   }
 
   async function confirmReset() {
     resetError = '';
-    if (resetPassphrase.length < 8) {
-      resetError = 'Use at least 8 characters.';
+    if (!validPin(resetPin)) {
+      resetError = 'PIN must be exactly 8 digits.';
       return;
     }
-    if (resetPassphrase !== resetConfirm) {
-      resetError = 'The passphrases do not match.';
+    if (resetPin !== resetVerify) {
+      resetError = 'The PINs do not match.';
       return;
     }
     if (resetToken !== 'RESET') {
       resetError = 'Type RESET exactly to confirm.';
       return;
     }
-    await resetVault(resetPassphrase, resetToken);
-    resetPassphrase = '';
-    resetConfirm = '';
+    await resetVault(resetPin, resetToken);
+    resetPin = '';
+    resetVerify = '';
     resetToken = '';
     showRecovery = false;
   }
@@ -87,20 +72,17 @@
 
 <div class="wrap">
   <form class="panel glass" onsubmit={submit}>
-    <h1>{title}</h1>
+    <h1>{isSetup ? 'Create your PIN' : 'Enter your PIN'}</h1>
     <p class="hint">
-      {#if adopting}
-        Enter the passphrase of the vault stored in this Google account. It will be
-        downloaded and opened on this device.
-      {:else if isSetup}
-        This passphrase derives the encryption key with Argon2id. It never leaves
-        this device — nobody can recover it for you.
+      {#if isSetup}
+        Choose an 8-digit PIN. It derives your encryption key with Argon2id and
+        never leaves this device — nobody can recover it for you.
       {:else}
-        Enter your vault passphrase to decrypt the secrets stored on this device.
+        Enter your 8-digit PIN to decrypt the vault stored on this device.
       {/if}
     </p>
 
-    {#if !isSetup && !adopting && app.canAutoUnlock}
+    {#if !isSetup && app.canAutoUnlock}
       <button
         class="btn lg full keychain"
         type="button"
@@ -110,24 +92,38 @@
         <Icon name="lock" size={15} />
         Unlock with saved key
       </button>
-      <div class="or"><span>or enter passphrase</span></div>
+      <div class="or"><span>or enter PIN</span></div>
     {/if}
 
     <div class="field">
-      <label for="pass">Passphrase</label>
-      <input autocapitalize="off" autocorrect="off" spellcheck="false"
-        id="pass"
+      <label for="pin">PIN</label>
+      <input
+        id="pin"
         type="password"
+        inputmode="numeric"
+        pattern="[0-9]*"
         autocomplete={isSetup ? 'new-password' : 'current-password'}
-        bind:value={passphrase}
-        placeholder="At least 8 characters"
+        maxlength="8"
+        value={pin}
+        placeholder="8 digits"
+        oninput={(event) => (pin = digits(event.currentTarget.value))}
       />
     </div>
 
-    {#if isSetup && !adopting}
+    {#if isSetup}
       <div class="field">
-        <label for="confirm">Repeat passphrase</label>
-        <input autocapitalize="off" autocorrect="off" spellcheck="false" id="confirm" type="password" autocomplete="new-password" bind:value={confirm} />
+        <label for="verify">Verify PIN</label>
+        <input
+          id="verify"
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          autocomplete="new-password"
+          maxlength="8"
+          value={verify}
+          placeholder="Repeat 8 digits"
+          oninput={(event) => (verify = digits(event.currentTarget.value))}
+        />
       </div>
     {/if}
 
@@ -135,7 +131,7 @@
       <p class="error">{localError}</p>
     {/if}
 
-    {#if !isSetup && !adopting}
+    {#if !isSetup}
       <div class="recovery">
         <button class="link" type="button" onclick={() => (showRecovery = !showRecovery)}>
           {showRecovery ? 'Hide recovery options' : "Can't unlock your vault?"}
@@ -143,10 +139,9 @@
         {#if showRecovery}
           <div class="recovery-box">
             <p class="muted tiny">
-              Your key may still be correct — older vaults are now read and
-              re-sealed automatically. If a saved key is stale, forget it first.
-              Resetting is the last resort: it deletes every host, identity and
-              note on this device.
+              The PIN was never wrong if an older vault asks for a new encryption
+              context — reset is the last resort and deletes every host, identity
+              and note on this device.
             </p>
             {#if app.canAutoUnlock}
               <button
@@ -159,16 +154,38 @@
               </button>
             {/if}
             <div class="field">
-              <label for="reset-pass">New passphrase</label>
-              <input id="reset-pass" type="password" autocomplete="new-password" bind:value={resetPassphrase} />
+              <label for="reset-pin">New PIN</label>
+              <input
+                id="reset-pin"
+                type="password"
+                inputmode="numeric"
+                maxlength="8"
+                value={resetPin}
+                placeholder="8 digits"
+                oninput={(event) => (resetPin = digits(event.currentTarget.value))}
+              />
             </div>
             <div class="field">
-              <label for="reset-confirm">Repeat new passphrase</label>
-              <input id="reset-confirm" type="password" autocomplete="new-password" bind:value={resetConfirm} />
+              <label for="reset-verify">Verify new PIN</label>
+              <input
+                id="reset-verify"
+                type="password"
+                inputmode="numeric"
+                maxlength="8"
+                value={resetVerify}
+                placeholder="Repeat 8 digits"
+                oninput={(event) => (resetVerify = digits(event.currentTarget.value))}
+              />
             </div>
             <div class="field">
               <label for="reset-token">Type RESET to erase the old vault</label>
-              <input id="reset-token" type="text" autocomplete="off" bind:value={resetToken} placeholder="RESET" />
+              <input
+                id="reset-token"
+                type="text"
+                autocomplete="off"
+                bind:value={resetToken}
+                placeholder="RESET"
+              />
             </div>
             {#if resetError}
               <p class="error">{resetError}</p>
@@ -181,10 +198,6 @@
             >
               Erase data and create a new vault
             </button>
-            <p class="muted tiny">
-              If Google sync is on, sign out first — otherwise the old synced
-              vault can come back on the next sync.
-            </p>
           </div>
         {/if}
       </div>
@@ -193,45 +206,12 @@
     <button class="btn primary lg full" type="submit" disabled={app.busy}>
       {#if app.busy}
         Working…
-      {:else if adopting}
-        Retrieve vault
       {:else if isSetup}
-        Create vault
+        Create PIN
       {:else}
         Unlock
       {/if}
     </button>
-
-    <div class="foot">
-      {#if adopting}
-        <button
-          class="link"
-          type="button"
-          onclick={() => {
-            adopting = false;
-            passphrase = '';
-          }}
-        >
-          Create a new vault on this device
-        </button>
-      {:else if isSetup && signedIn}
-        <button class="link" type="button" onclick={switchToAdopt}>
-          Already have a vault on the bridge? Retrieve it
-        </button>
-      {:else if signedIn}
-        <div class="account-line">
-          Not {accountEmail}?
-          <button class="link" type="button" disabled={app.busy} onclick={() => void changeAccount()}>
-            Change account
-          </button>
-        </div>
-      {:else}
-        <button class="link google-link" type="button" disabled={app.busy} onclick={() => void signIn()}>
-          <GoogleIcon size={16} />
-          Continue with Google to sync
-        </button>
-      {/if}
-    </div>
   </form>
 </div>
 
@@ -268,30 +248,6 @@
     margin: 0 0 12px;
     font-size: 13px;
     color: var(--bad);
-  }
-  .foot {
-    margin-top: 18px;
-    display: flex;
-    justify-content: center;
-    text-align: center;
-  }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    color: var(--accent);
-    font-size: 13px;
-    line-height: 1.5;
-    cursor: pointer;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 2px;
-  }
-  .link:hover {
-    color: var(--accent-hover);
-  }
-  .tiny {
-    font-size: 12px;
   }
   .keychain {
     width: 100%;
@@ -338,14 +294,7 @@
     width: 100%;
     box-sizing: border-box;
   }
-  .account-line {
+  .tiny {
     font-size: 12px;
-    line-height: 1.5;
-    color: var(--text-tertiary);
-  }
-  .google-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
   }
 </style>

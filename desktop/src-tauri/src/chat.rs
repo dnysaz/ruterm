@@ -422,12 +422,12 @@ fn system_prompt_for(allow_vps: bool, has_target: bool) -> String {
          device date."
     );
     let base = "You are RuTerm's built-in assistant. You can read the user's saved SSH hosts, notes, \
-     snippets, groups, per-VPS work logs, app preferences, Google/sync status and the AI agent \
+     snippets, groups, per-VPS work logs, app preferences and the AI agent \
      CLIs installed on this Mac. You can also switch the interface theme between dark and light, \
      launch a detected AI agent in a local tab, and save a new SSH host and open it in a terminal \
      tab. \
      Always call a tool for facts — never invent host names, addresses, note contents, settings, \
-     sync state, or command output. For current, recent or uncertain facts (news, versions, prices, \
+     or command output. For current, recent or uncertain facts (news, versions, prices, \
      docs), call `web_search` first and cite the URLs it returns — never guess from memory. \
      Credential fields are omitted by default and only appear after \
      the user explicitly approves a read; API keys and tokens are never exposed. Other config \
@@ -659,7 +659,7 @@ fn tools_for(allow_vps: bool, has_target: bool) -> Value {
         "type": "function",
         "function": {
           "name": "create_snippet",
-          "description": "Create a reusable snippet in the RuTerm vault. Requires approval; the snippet syncs with the vault.",
+          "description": "Create a reusable snippet in the RuTerm vault. Requires approval.",
           "parameters": { "type": "object", "properties": {
             "label": { "type": "string" }, "content": { "type": "string" },
             "tags": { "type": "array", "items": { "type": "string" } }
@@ -715,15 +715,7 @@ fn tools_for(allow_vps: bool, has_target: bool) -> Value {
         "type": "function",
         "function": {
           "name": "get_app_settings",
-          "description": "Read non-secret RuTerm preferences: active theme, terminal type, font size, scrollback, auto-lock timeout, copy-on-select, sync interval, chat model and whether credential access is enabled. API keys, passwords and tokens are never returned.",
-          "parameters": { "type": "object", "properties": {} }
-        }
-      },
-      {
-        "type": "function",
-        "function": {
-          "name": "get_sync_status",
-          "description": "Check Google sign-in and vault sync status: signed-in account, local revision, last synced revision and timestamp, and whether local changes are waiting to sync.",
+          "description": "Read non-secret RuTerm preferences: active theme, terminal type, font size, scrollback, auto-lock timeout, copy-on-select, chat model and whether credential access is enabled. API keys, passwords and tokens are never returned.",
           "parameters": { "type": "object", "properties": {} }
         }
       },
@@ -1695,37 +1687,12 @@ fn settings_view(settings: &rterm_core::model::VaultSettings, theme: &str) -> Va
         "font_size": settings.font_size,
         "font_family": settings.font_family,
         "scrollback_lines": settings.scrollback,
-        "sync_interval_secs": settings.sync_interval_secs,
         "auto_lock_secs": settings.lock_timeout_secs,
         "copy_on_select": settings.copy_on_select,
         "chat_model": settings.openrouter_model,
         "chat_configured": !settings.openrouter_api_key.is_empty(),
         "chat_credentials_allowed": settings.chat_allow_credentials,
         "chat_vps_allowed": settings.chat_allow_vps,
-    })
-}
-
-fn sync_status_view(
-    signed_in: bool,
-    email: Option<&str>,
-    revision: i64,
-    synced_revision: i64,
-    last_synced_at: Option<&str>,
-) -> Value {
-    let state = if !signed_in {
-        "signed_out"
-    } else if revision > synced_revision {
-        "local_changes_waiting"
-    } else {
-        "synced"
-    };
-    json!({
-        "status": state,
-        "signed_in": signed_in,
-        "account": email,
-        "local_revision": revision,
-        "synced_revision": synced_revision,
-        "last_synced_at": last_synced_at,
     })
 }
 
@@ -2745,7 +2712,7 @@ async fn run_tool(
                 &format!("delete:note:{note_id}"),
                 "write",
                 "Delete this note?",
-                &format!("Note '{label}' will be removed from your RuTerm vault and sync."),
+                &format!("Note '{label}' will be removed from your RuTerm vault."),
                 &label,
             )
             .await?;
@@ -2893,7 +2860,7 @@ async fn run_tool(
                 &format!("write:snippet:{}", label.to_lowercase()),
                 "write",
                 "Create this snippet?",
-                &format!("Snippet '{label}' will be saved in your RuTerm vault and synced."),
+                &format!("Snippet '{label}' will be saved in your RuTerm vault."),
                 &content,
             )
             .await?;
@@ -3136,19 +3103,6 @@ async fn run_tool(
             let theme = state.settings_rw.read().await.ui_theme.clone();
             let vault = state.unlocked_vault().await?;
             Ok(settings_view(&vault.settings, &theme).to_string())
-        }
-        "get_sync_status" => {
-            let settings = state.settings_rw.read().await.clone();
-            let revision = *state.revision.read().await;
-            let session = state.session.read().await;
-            Ok(sync_status_view(
-                session.is_some(),
-                session.as_ref().map(|value| value.account.email.as_str()),
-                revision,
-                settings.synced_revision,
-                settings.last_synced_at.as_deref(),
-            )
-            .to_string())
         }
         "list_agents" => {
             let agents = commands::ai_agents_detect().await?;
@@ -3723,16 +3677,6 @@ mod tests {
     }
 
     #[test]
-    fn sync_status_reflects_pending_changes() {
-        let synced = sync_status_view(true, Some("me@example.com"), 12, 12, Some("today"));
-        assert_eq!(synced["status"], "synced");
-        let pending = sync_status_view(true, Some("me@example.com"), 13, 12, Some("today"));
-        assert_eq!(pending["status"], "local_changes_waiting");
-        let offline = sync_status_view(false, None, 13, 12, None);
-        assert_eq!(offline["status"], "signed_out");
-    }
-
-    #[test]
     fn web_results_are_parsed_from_duckduckgo_html() {
         let html = r##"<a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fdocs&amp;rut=x">Example <b>Docs</b></a><a class="result__snippet" href="#">Latest &amp; greatest docs.</a>"##;
         let hits = parse_ddg_results(html, 5);
@@ -3790,7 +3734,6 @@ mod tests {
             "clear_chat_history",
             "web_search",
             "get_app_settings",
-            "get_sync_status",
             "list_agents",
             "set_theme",
         ] {

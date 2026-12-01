@@ -1,12 +1,11 @@
 //! Domain model for the local JSON vault.
 //!
 //! Everything in here is *client side* data: it is serialised to JSON. Secret
-//! fields are sealed before they reach the local file or any sync destination;
-//! self-hosted bridges additionally seal the whole payload.
+//! fields are sealed before they reach the local vault file.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use uuid::Uuid;
 
 pub type Id = Uuid;
@@ -17,7 +16,7 @@ pub fn now() -> DateTime<Utc> {
 
 /// How we authenticate to a host.
 ///
-/// Secret fields are sealed client-side, never sent to a sync server in clear.
+/// Secret fields are sealed client-side before they reach the vault file.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AuthMethod {
@@ -296,8 +295,6 @@ pub struct VaultSettings {
     pub font_family: Option<String>,
     #[serde(default = "default_scrollback")]
     pub scrollback: u32,
-    #[serde(default)]
-    pub sync_interval_secs: u64,
     /// Auto lock the vault after N seconds without activity (0 = never).
     #[serde(default = "default_lock_timeout")]
     pub lock_timeout_secs: u64,
@@ -339,42 +336,6 @@ fn default_openrouter_model() -> String {
     "openai/gpt-4o-mini".into()
 }
 
-impl VaultSettings {
-    /// Reject malformed or hostile settings from a remote document. Bounds are
-    /// deliberately wide: they stop absurd values (DoS / bad terminal state),
-    /// not unusual but legitimate preferences.
-    pub fn validate_for_sync(&self) -> Result<(), String> {
-        if !(8..=72).contains(&self.font_size) {
-            return Err("Invalid font size in synced settings".into());
-        }
-        if self.scrollback > 1_000_000 {
-            return Err("Invalid scrollback in synced settings".into());
-        }
-        if self.sync_interval_secs > 86_400 || self.lock_timeout_secs > 86_400 {
-            return Err("Invalid timer in synced settings".into());
-        }
-        if self.default_term.is_empty() || self.default_term.len() > 64 {
-            return Err("Invalid terminal type in synced settings".into());
-        }
-        if self
-            .default_term
-            .chars()
-            .any(|c| c.is_control() || c.is_whitespace())
-        {
-            return Err("Invalid terminal type in synced settings".into());
-        }
-        if self.font_family.as_deref().is_some_and(|v| v.len() > 128)
-            || self.theme.as_deref().is_some_and(|v| v.len() > 128)
-            || self.openrouter_model.len() > 128
-            || self.openrouter_api_key.len() > 4096
-        {
-            return Err("Oversized value in synced settings".into());
-        }
-        validate_sync_time(self.updated_at, "settings updated_at")?;
-        Ok(())
-    }
-}
-
 impl Default for VaultSettings {
     fn default() -> Self {
         Self {
@@ -383,7 +344,6 @@ impl Default for VaultSettings {
             font_size: default_font_size(),
             font_family: None,
             scrollback: default_scrollback(),
-            sync_interval_secs: 60,
             lock_timeout_secs: default_lock_timeout(),
             copy_on_select: false,
             openrouter_api_key: String::new(),
@@ -395,7 +355,7 @@ impl Default for VaultSettings {
     }
 }
 
-/// The whole user data set. Serialised, encrypted, synced as one blob.
+/// The whole user data set. Serialised and encrypted into one local blob.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Vault {
     #[serde(default = "schema_version")]
@@ -438,87 +398,7 @@ impl Default for Vault {
     }
 }
 
-/// How far into the future a synced timestamp may be before the document is
-/// rejected. Generous enough for normal device clock drift, tight enough to
-/// stop a forged tombstone from winning merges forever (R-04/H2).
-const SYNC_TIME_SKEW_SECS: i64 = 15 * 60;
-
-fn validate_sync_time(value: Option<DateTime<Utc>>, label: &str) -> Result<(), String> {
-    if let Some(at) = value {
-        if at.timestamp() > Utc::now().timestamp() + SYNC_TIME_SKEW_SECS {
-            return Err(format!("{label} is in the future"));
-        }
-    }
-    Ok(())
-}
-
-fn validate_id(id: Id, label: &str) -> Result<(), String> {
-    if id.is_nil() {
-        return Err(format!("{label} has an empty id"));
-    }
-    Ok(())
-}
-
 impl Vault {
-    /// Structural validation for any document that arrived from sync (bridge
-    /// or adoption). Run *before* merging, so malformed metadata can never
-    /// influence LWW/tombstone decisions or land in memory first.
-    pub fn validate_for_sync(&self) -> Result<(), String> {
-        if self.schema != 1 {
-            return Err(format!("Unsupported vault schema {}", self.schema));
-        }
-        let mut ids: HashSet<Id> = HashSet::new();
-        let mut check = |id: Id, label: &str, at: Option<DateTime<Utc>>| -> Result<(), String> {
-            validate_id(id, label)?;
-            validate_sync_time(at, label)?;
-            if !ids.insert(id) {
-                return Err(format!("Duplicate {label} id {id}"));
-            }
-            Ok(())
-        };
-        for host in &self.hosts {
-            check(host.id, "host", Some(host.updated_at))?;
-            validate_sync_time(Some(host.created_at), "host created_at")?;
-            validate_sync_time(host.last_used_at, "host last_used_at")?;
-            if !host.deleted && (host.address.trim().is_empty() || host.port == 0) {
-                return Err("A host needs an address and port".into());
-            }
-        }
-        for identity in &self.identities {
-            check(identity.id, "identity", Some(identity.updated_at))?;
-            validate_sync_time(Some(identity.created_at), "identity created_at")?;
-        }
-        for group in &self.groups {
-            check(group.id, "group", Some(group.updated_at))?;
-        }
-        for snippet in &self.snippets {
-            check(snippet.id, "snippet", Some(snippet.updated_at))?;
-        }
-        for note in &self.notes {
-            check(note.id, "note", Some(note.updated_at))?;
-            validate_sync_time(Some(note.created_at), "note created_at")?;
-        }
-        for forward in &self.port_forwards {
-            check(forward.id, "port forward", Some(forward.updated_at))?;
-            if !forward.deleted && (forward.bind_port == 0 || forward.target_port == 0) {
-                return Err("A port forward needs valid ports".into());
-            }
-        }
-        validate_sync_time(self.updated_at, "vault updated_at")?;
-        self.settings.validate_for_sync()?;
-        Ok(())
-    }
-
-    /// Returns a copy safe to merge from a remote document: the two AI-chat
-    /// permission switches are local policy and must never be turned on by
-    /// data that came from another device or a sync server.
-    pub fn without_remote_permissions(&self) -> Vault {
-        let mut out = self.clone();
-        out.settings.chat_allow_credentials = false;
-        out.settings.chat_allow_vps = false;
-        out
-    }
-
     pub fn identity(&self, id: &Id) -> Option<&Identity> {
         self.identities.iter().find(|i| &i.id == id && !i.deleted)
     }
@@ -531,95 +411,9 @@ impl Vault {
         self.hosts.iter().filter(|h| !h.deleted)
     }
 
-    /// Merge `remote` into `self` using last-writer-wins per live entity.
-    /// A tombstone (`deleted = true`) is terminal: it wins over any live record
-    /// regardless of `updated_at`, so a clock-skewed older client or a replayed
-    /// snapshot can never resurrect a deleted secret (R-04). A future undelete
-    /// feature must mint a NEW id instead of clearing a tombstone in place.
-    pub fn merge(&mut self, remote: &Vault) {
-        merge_vec(&mut self.hosts, remote.hosts.clone());
-        merge_vec(&mut self.groups, remote.groups.clone());
-        merge_vec(&mut self.identities, remote.identities.clone());
-        merge_vec(&mut self.snippets, remote.snippets.clone());
-        merge_vec(&mut self.notes, remote.notes.clone());
-        merge_vec(&mut self.port_forwards, remote.port_forwards.clone());
-
-        let remote_settings_at = remote.settings.updated_at;
-        let local_settings_at = self.settings.updated_at;
-        if remote_settings_at > local_settings_at {
-            self.settings = remote.settings.clone();
-        }
-
-        if remote.updated_at > self.updated_at {
-            self.updated_at = remote.updated_at;
-        }
-        self.touch();
-    }
-
     /// Marks the vault as modified now.
     pub fn touch(&mut self) {
         self.updated_at = Some(now());
-    }
-
-    /// Remove the payload of old tombstones but KEEP the tombstone itself.
-    /// Dropping the record entirely lets an offline replica replay the older
-    /// live entity and resurrect a deleted secret (F-39).
-    pub fn compact_tombstones(&mut self, days: i64) {
-        let cutoff = Utc::now() - chrono::Duration::days(days);
-        for host in self
-            .hosts
-            .iter_mut()
-            .filter(|h| h.deleted && h.updated_at <= cutoff)
-        {
-            host.auth = AuthMethod::Agent;
-            host.notes.clear();
-            host.tags.clear();
-            host.label.clear();
-            host.address.clear();
-        }
-        for identity in self
-            .identities
-            .iter_mut()
-            .filter(|i| i.deleted && i.updated_at <= cutoff)
-        {
-            identity.private_key.clear();
-            identity.passphrase = None;
-            identity.label.clear();
-        }
-        for snippet in self
-            .snippets
-            .iter_mut()
-            .filter(|s| s.deleted && s.updated_at <= cutoff)
-        {
-            snippet.content.clear();
-            snippet.label.clear();
-        }
-        for note in self
-            .notes
-            .iter_mut()
-            .filter(|n| n.deleted && n.updated_at <= cutoff)
-        {
-            note.body.clear();
-        }
-        for group in self
-            .groups
-            .iter_mut()
-            .filter(|g| g.deleted && g.updated_at <= cutoff)
-        {
-            group.label.clear();
-        }
-        // R-04: port-forward tombstones were skipped, leaving bind/target hosts
-        // (which can be internal hostnames) in old synced tombstones.
-        for pf in self
-            .port_forwards
-            .iter_mut()
-            .filter(|p| p.deleted && p.updated_at <= cutoff)
-        {
-            pf.label = None;
-            pf.bind_host.clear();
-            pf.target_host.clear();
-            // id / kind / ports stay so the tombstone remains a valid record.
-        }
     }
 
     /// All tags in use, sorted and de-duplicated.
@@ -633,68 +427,6 @@ impl Vault {
         let mut v: Vec<String> = set.into_iter().collect();
         v.sort();
         v
-    }
-}
-
-pub trait SyncItem {
-    fn id(&self) -> Id;
-    fn updated_at(&self) -> DateTime<Utc>;
-    fn deleted(&self) -> bool;
-}
-
-macro_rules! sync_item {
-    ($ty:ty) => {
-        impl SyncItem for $ty {
-            fn id(&self) -> Id {
-                self.id
-            }
-            fn updated_at(&self) -> DateTime<Utc> {
-                self.updated_at
-            }
-            fn deleted(&self) -> bool {
-                self.deleted
-            }
-        }
-    };
-}
-
-sync_item!(Host);
-sync_item!(Group);
-sync_item!(Identity);
-sync_item!(Snippet);
-sync_item!(Note);
-sync_item!(PortForward);
-
-/// Whether `incoming` should replace `current` for the same entity id.
-/// Deletes dominate `updated_at`: a skewed clock or a replayed snapshot must
-/// never resurrect a secret that was deliberately deleted (R-04).
-fn should_replace<T: SyncItem>(current: &T, incoming: &T) -> bool {
-    match (current.deleted(), incoming.deleted()) {
-        (true, false) => false, // tombstone is terminal
-        (false, true) => true,  // delete wins even if its clock is behind
-        _ => incoming.updated_at() > current.updated_at(),
-    }
-}
-
-fn merge_vec<T: SyncItem + Clone>(local: &mut Vec<T>, remote: Vec<T>) {
-    let mut index: HashMap<Id, usize> = local
-        .iter()
-        .enumerate()
-        .map(|(i, item)| (item.id(), i))
-        .collect();
-
-    for item in remote {
-        match index.get(&item.id()) {
-            Some(&i) => {
-                if should_replace(&local[i], &item) {
-                    local[i] = item;
-                }
-            }
-            None => {
-                index.insert(item.id(), local.len());
-                local.push(item);
-            }
-        }
     }
 }
 
@@ -727,197 +459,5 @@ impl From<&Host> for HostSummary {
             favorite: h.favorite,
             last_used_at: h.last_used_at,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn host(id: Id, label: &str, updated_at: DateTime<Utc>) -> Host {
-        Host {
-            id,
-            label: label.into(),
-            address: "example.com".into(),
-            port: 22,
-            username: "root".into(),
-            auth: AuthMethod::default(),
-            group_id: None,
-            tags: vec![],
-            color: None,
-            icon: None,
-            favorite: false,
-            notes: String::new(),
-            startup_snippet_id: None,
-            jump_host_id: None,
-            keepalive_secs: None,
-            connect_timeout_secs: None,
-            env: vec![],
-            terminal: TerminalPrefs::default(),
-            agent_forwarding: false,
-            compression: false,
-            os: None,
-            host_key_fingerprint: None,
-            created_at: Utc::now(),
-            updated_at,
-            last_used_at: None,
-            deleted: false,
-        }
-    }
-
-    #[test]
-    fn sync_validation_rejects_corrupt_metadata() {
-        let mut vault = Vault::default();
-        vault.validate_for_sync().unwrap();
-
-        let id = Uuid::new_v4();
-        vault
-            .hosts
-            .push(host(id, "future", Utc::now() + chrono::Duration::hours(1)));
-        assert!(
-            vault.validate_for_sync().is_err(),
-            "future timestamps are rejected"
-        );
-
-        vault.hosts[0].updated_at = Utc::now();
-        vault.hosts.push(host(id, "duplicate", Utc::now()));
-        assert!(
-            vault.validate_for_sync().is_err(),
-            "duplicate ids are rejected"
-        );
-
-        vault.hosts.pop();
-        vault.settings.font_size = 0;
-        assert!(
-            vault.validate_for_sync().is_err(),
-            "bad settings are rejected"
-        );
-    }
-
-    #[test]
-    fn remote_permissions_are_never_trusted() {
-        let mut vault = Vault::default();
-        vault.settings.chat_allow_credentials = true;
-        vault.settings.chat_allow_vps = true;
-        let clean = vault.without_remote_permissions();
-        assert!(!clean.settings.chat_allow_credentials);
-        assert!(!clean.settings.chat_allow_vps);
-        // The source document is untouched so local flags survive locally.
-        assert!(vault.settings.chat_allow_credentials);
-    }
-
-    #[test]
-    fn newer_remote_wins() {
-        let id = Uuid::new_v4();
-        let t0 = Utc::now();
-        let t1 = t0 + chrono::Duration::seconds(5);
-        let mut local = Vault::default();
-        local.hosts.push(host(id, "old", t0));
-        let mut remote = Vault::default();
-        remote.hosts.push(host(id, "new", t1));
-        local.merge(&remote);
-        assert_eq!(local.hosts.len(), 1);
-        assert_eq!(local.hosts[0].label, "new");
-    }
-
-    #[test]
-    fn tombstone_wins_when_newest() {
-        let id = Uuid::new_v4();
-        let t0 = Utc::now();
-        let mut tombstone = host(id, "gone", t0 + chrono::Duration::seconds(1));
-        tombstone.deleted = true;
-        let mut local = Vault::default();
-        local.hosts.push(host(id, "alive", t0));
-        let mut remote = Vault::default();
-        remote.hosts.push(tombstone);
-        local.merge(&remote);
-        assert!(local.hosts[0].deleted);
-    }
-
-    #[test]
-    fn tombstone_wins_equal_timestamp_and_compaction_keeps_it() {
-        let id = Uuid::new_v4();
-        let t0 = Utc::now() - chrono::Duration::days(400);
-        let mut tombstone = host(id, "gone", t0);
-        tombstone.deleted = true;
-        tombstone.notes = "a secret".into();
-        let mut local = Vault::default();
-        local.hosts.push(host(id, "alive", t0));
-        let mut remote = Vault::default();
-        remote.hosts.push(tombstone);
-        local.merge(&remote);
-        assert!(local.hosts[0].deleted);
-        local.compact_tombstones(30);
-        assert_eq!(local.hosts.len(), 1, "tombstone must survive compaction");
-        assert!(local.hosts[0].notes.is_empty(), "payload must be stripped");
-    }
-
-    #[test]
-    fn skewed_live_record_cannot_resurrect_tombstone() {
-        let id = Uuid::new_v4();
-        let t0 = Utc::now();
-        let mut tombstone = host(id, "gone", t0);
-        tombstone.deleted = true;
-        tombstone.notes = "secret".into();
-        let mut local = Vault::default();
-        local.hosts.push(tombstone);
-        let mut remote = Vault::default();
-        // A clock-skewed replica's live record is one day newer.
-        remote
-            .hosts
-            .push(host(id, "resurrected", t0 + chrono::Duration::days(1)));
-        local.merge(&remote);
-        assert_eq!(local.hosts.len(), 1);
-        assert!(
-            local.hosts[0].deleted,
-            "tombstone must remain terminal (R-04)"
-        );
-        assert_eq!(local.hosts[0].label, "gone");
-        assert_eq!(local.hosts[0].notes, "secret");
-    }
-
-    #[test]
-    fn older_tombstone_still_deletes_newer_live_record() {
-        let id = Uuid::new_v4();
-        let t0 = Utc::now();
-        let mut local = Vault::default();
-        local
-            .hosts
-            .push(host(id, "alive", t0 + chrono::Duration::days(1)));
-        let mut tombstone = host(id, "gone", t0);
-        tombstone.deleted = true;
-        let mut remote = Vault::default();
-        remote.hosts.push(tombstone);
-        local.merge(&remote);
-        assert!(
-            local.hosts[0].deleted,
-            "a delete must win even when its clock is behind (R-04)"
-        );
-    }
-
-    #[test]
-    fn port_forward_tombstone_is_compacted() {
-        let id = Uuid::new_v4();
-        let t0 = Utc::now() - chrono::Duration::days(400);
-        let mut pf = PortForward {
-            id,
-            host_id: Uuid::new_v4(),
-            kind: ForwardKind::Local,
-            bind_host: "127.0.0.1".into(),
-            bind_port: 8080,
-            target_host: "internal.example".into(),
-            target_port: 22,
-            label: Some("old forward".into()),
-            updated_at: t0,
-            deleted: true,
-        };
-        pf.deleted = true;
-        let mut vault = Vault::default();
-        vault.port_forwards.push(pf);
-        vault.compact_tombstones(30);
-        assert_eq!(vault.port_forwards.len(), 1, "tombstone must survive");
-        assert!(vault.port_forwards[0].label.is_none());
-        assert!(vault.port_forwards[0].bind_host.is_empty());
-        assert!(vault.port_forwards[0].target_host.is_empty());
     }
 }

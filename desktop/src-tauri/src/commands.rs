@@ -1,11 +1,9 @@
-//! Tauri commands: Google sign-in, vault lifecycle, bridge sync, SSH sessions.
+//! Tauri commands: local vault lifecycle, SSH sessions and local tools.
 
 use base64::Engine;
 use chrono::Utc;
-use rterm_core::bridge::{BridgeClient, DeviceInfo};
 use rterm_core::crypto::{derive_key, KdfParams};
 use rterm_core::model::{AuthMethod, Identity, IdentityKind, Vault};
-use rterm_core::oauth::{self, GoogleAccount};
 use rterm_core::sftp;
 use rterm_core::ssh::{self, SshEvent, SshTarget, TermSize};
 use serde::Serialize;
@@ -20,13 +18,21 @@ use uuid::Uuid;
 
 use crate::secrets;
 use crate::state::{
-    account_identity, keyring_delete, keyring_get, keyring_set, AppState, LocalFileHandle,
-    ReconnectEntry, Session, StreamEntry, KEY_OAUTH, KEY_SYNC, KEY_VAULT,
+    keyring_delete, keyring_get, keyring_set, AppState, LocalFileHandle, ReconnectEntry,
+    StreamEntry, KEY_VAULT,
 };
 use crate::store::{self, AppSettings, VaultFile};
 
 const CANARY: &str = "rterm-canary-v1";
-const SESSION_TTL_SKEW_SECS: i64 = 60;
+
+/// First launch creates a local 8-digit PIN; later launches only ask for it.
+/// The PIN never leaves this device — Argon2id derives the vault key locally.
+fn validate_pin(pin: &str) -> Result<(), String> {
+    if pin.len() != 8 || !pin.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("PIN must be exactly 8 digits".into());
+    }
+    Ok(())
+}
 
 /// Explicit opt-in for storing the vault key in the OS keychain. Nothing is
 /// written implicitly on create/unlock/import (F-31).
@@ -57,10 +63,6 @@ pub async fn vault_remember_key(
     let mut settings = state.settings_rw.write().await;
     settings.key_saved = enabled;
     store::write_settings(&state.paths.settings, &settings)
-}
-
-fn now_secs() -> i64 {
-    Utc::now().timestamp()
 }
 
 /// Stable identity for an adhoc host's TOFU pin (F-46).
@@ -166,16 +168,10 @@ pub fn open_external_link(url: String) -> Result<(), String> {
 pub struct AppStatus {
     pub has_vault: bool,
     pub unlocked: bool,
-    pub signed_in: bool,
-    pub account: Option<GoogleAccount>,
     pub device_id: String,
     pub revision: i64,
     pub vault_path: String,
     pub key_saved: bool,
-    /// Revision as of the last successful sync (persisted in settings.json).
-    pub synced_revision: i64,
-    /// RFC 3339 timestamp of the last successful sync, or null if never.
-    pub last_synced_at: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -429,226 +425,14 @@ async fn restore_secrets(state: &AppState, incoming: &mut Vault) {
 #[tauri::command]
 pub async fn app_status(state: tauri::State<'_, AppState>) -> Result<AppStatus, String> {
     let settings = state.settings_rw.read().await.clone();
-    let session = state.session.read().await;
     Ok(AppStatus {
         has_vault: state.paths.vault.exists(),
         unlocked: state.vault.read().await.is_some(),
-        signed_in: session.is_some(),
-        account: session.as_ref().map(|s| s.account.clone()),
         device_id: settings.device_id,
         revision: *state.revision.read().await,
         vault_path: state.paths.vault.display().to_string(),
         key_saved: settings.key_saved,
-        synced_revision: settings.synced_revision,
-        last_synced_at: settings.last_synced_at.clone(),
     })
-}
-
-// ------------------------------------------------------------------- auth
-
-#[tauri::command]
-pub async fn auth_sign_in(state: tauri::State<'_, AppState>) -> Result<GoogleAccount, String> {
-    let client_id = state.client_id().await?;
-    let bridge_url = state.bridge_url().await?;
-    let flow =
-        oauth::authorize_loopback(&client_id, oauth::IDENTITY_SCOPES, Duration::from_secs(300))
-            .await
-            .map_err(|e| e.to_string())?;
-
-    let session = BridgeClient::new(&bridge_url)
-        .auth_google(
-            &flow.code,
-            &flow.code_verifier,
-            &flow.redirect_uri,
-            DeviceInfo::current(),
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let account = GoogleAccount {
-        sub: session.user.sub.clone().unwrap_or_default(),
-        email: session.user.email.clone(),
-        name: Some(session.user.name).filter(|n| !n.is_empty()),
-        picture: session.user.picture.clone().filter(|p| !p.is_empty()),
-    };
-
-    if keyring_set(KEY_SYNC, &session.refresh_token) {
-        let _ = keyring_set(
-            "account",
-            &serde_json::to_string(&account).unwrap_or_default(),
-        );
-    }
-    // Drop any legacy Drive session from pre-bridge builds.
-    keyring_delete(KEY_OAUTH);
-
-    {
-        let mut settings = state.settings_rw.write().await;
-        settings.google_linked = true;
-        // Pin the first account that may sync this vault. A pre-existing owner
-        // is kept so signing in as a different account cannot silently retarget
-        // sync; adoption/reset are the explicit ways to change it (H3).
-        if settings.vault_owner.is_none() {
-            settings.vault_owner = Some(account_identity(&account));
-        }
-        store::write_settings(&state.paths.settings, &settings)?;
-    }
-
-    *state.session.write().await = Some(Session {
-        access_token: session.access_token,
-        refresh_token: session.refresh_token,
-        account: account.clone(),
-        expires_at: now_secs() + session.expires_in as i64,
-    });
-    Ok(account)
-}
-
-/// Silent sign-in using the bridge refresh token in the OS keychain.
-#[tauri::command]
-pub async fn auth_restore(
-    state: tauri::State<'_, AppState>,
-) -> Result<Option<GoogleAccount>, String> {
-    if !state.settings_rw.read().await.google_linked {
-        return Ok(None);
-    }
-    let Some(refresh) = keyring_get(KEY_SYNC) else {
-        return Ok(None);
-    };
-    let bridge_url = match state.bridge_url().await {
-        Ok(url) => url,
-        Err(_) => return Ok(None),
-    };
-    let session = match BridgeClient::new(&bridge_url).refresh(&refresh).await {
-        Ok(s) => s,
-        Err(_) => {
-            // Stale/revoked token: forget it, user signs in again.
-            keyring_delete(KEY_SYNC);
-            return Ok(None);
-        }
-    };
-    keyring_set(KEY_SYNC, &session.refresh_token);
-    // Bridge older than the picture/sub rollout returns neither — merge with
-    // the cached account so the photo doesn't vanish across restarts.
-    let cached: Option<GoogleAccount> =
-        keyring_get("account").and_then(|raw| serde_json::from_str(&raw).ok());
-    let account: GoogleAccount = {
-        let fresh_name = Some(session.user.name.clone()).filter(|n| !n.is_empty());
-        let fresh_picture = session.user.picture.clone().filter(|p| !p.is_empty());
-        let fresh_sub = session.user.sub.clone().unwrap_or_default();
-        GoogleAccount {
-            sub: if fresh_sub.is_empty() {
-                cached.as_ref().map(|c| c.sub.clone()).unwrap_or_default()
-            } else {
-                fresh_sub
-            },
-            email: session.user.email.clone(),
-            name: fresh_name.or_else(|| cached.as_ref().and_then(|c| c.name.clone())),
-            picture: fresh_picture.or_else(|| cached.as_ref().and_then(|c| c.picture.clone())),
-        }
-    };
-    let _ = keyring_set(
-        "account",
-        &serde_json::to_string(&account).unwrap_or_default(),
-    );
-    {
-        let mut settings = state.settings_rw.write().await;
-        if settings.vault_owner.is_none() {
-            settings.vault_owner = Some(account_identity(&account));
-            let _ = store::write_settings(&state.paths.settings, &settings);
-        }
-    }
-    *state.session.write().await = Some(Session {
-        access_token: session.access_token,
-        refresh_token: session.refresh_token,
-        account: account.clone(),
-        expires_at: now_secs() + session.expires_in as i64,
-    });
-    Ok(Some(account))
-}
-
-#[tauri::command]
-pub async fn auth_sign_out(state: tauri::State<'_, AppState>) -> Result<(), String> {
-    // Best effort: revoke the refresh token server-side too.
-    if let Some(session) = state.session.read().await.clone() {
-        if let Ok(url) = state.bridge_url().await {
-            let mut client = BridgeClient::new(&url);
-            client.set_token(Some(session.access_token.clone()));
-            let _ = client.logout(&session.refresh_token).await;
-        }
-    }
-    keyring_delete(KEY_SYNC);
-    keyring_delete(KEY_OAUTH);
-    keyring_delete(KEY_VAULT);
-    keyring_delete("account");
-    *state.session.write().await = None;
-
-    // H3: signing out is a full wipe, not just an OAuth state change. Drop the
-    // key, plaintext vault, all session/SFTP capabilities, reconnect recipes,
-    // pending keys and chat approvals, and close every live session.
-    *state.key.write().await = None;
-    *state.kdf.write().await = None;
-    *state.vault.write().await = None;
-    wipe_locked_state(state.inner()).await;
-    // The encrypted backup belongs to the discarded unlocked session too.
-    let _ = store::delete_backup(&state.paths.vault);
-
-    let mut settings = state.settings_rw.write().await;
-    settings.google_linked = false;
-    settings.key_saved = false;
-    // Deliberately keep `vault_owner`: it is what stops a different account
-    // from silently taking over this vault on the next sign-in.
-    store::write_settings(&state.paths.settings, &settings)?;
-    Ok(())
-}
-
-async fn ensure_access_token(state: &AppState) -> Result<String, String> {
-    let mut guard = state.session.write().await;
-    let Some(session) = guard.as_mut() else {
-        return Err("Not signed in".into());
-    };
-    if session.expires_at > now_secs() + SESSION_TTL_SKEW_SECS {
-        return Ok(session.access_token.clone());
-    }
-    let bridge_url = state.bridge_url().await?;
-    let refreshed = BridgeClient::new(&bridge_url)
-        .refresh(&session.refresh_token)
-        .await
-        .map_err(|e| e.to_string())?;
-    session.access_token = refreshed.access_token;
-    if !refreshed.refresh_token.is_empty() {
-        session.refresh_token = refreshed.refresh_token.clone();
-        keyring_set(KEY_SYNC, &refreshed.refresh_token);
-    }
-    session.expires_at = now_secs() + refreshed.expires_in as i64;
-    Ok(session.access_token.clone())
-}
-
-async fn current_account_id(state: &AppState) -> Result<String, String> {
-    let session = state.session.read().await;
-    let account = session
-        .as_ref()
-        .map(|s| &s.account)
-        .ok_or("Not signed in")?;
-    Ok(account_identity(account))
-}
-
-/// Refuses to sync a local vault to a different Google account. Both the
-/// settings file and the vault file are checked, so editing only one of them
-/// cannot bypass the owner binding (H3).
-async fn ensure_sync_owner(state: &AppState, file_owner: Option<&str>) -> Result<String, String> {
-    let id = current_account_id(state).await?;
-    let settings = state.settings_rw.read().await;
-    if settings
-        .vault_owner
-        .as_deref()
-        .is_some_and(|owner| owner != id)
-        || file_owner.is_some_and(|owner| owner != id)
-    {
-        return Err(
-            "This vault belongs to a different Google account. Sign out, then reset the local vault or explicitly adopt the vault for this account."
-                .into(),
-        );
-    }
-    Ok(id)
 }
 
 // ------------------------------------------------------------------ vault
@@ -656,35 +440,23 @@ async fn ensure_sync_owner(state: &AppState, file_owner: Option<&str>) -> Result
 #[tauri::command]
 pub async fn vault_create(
     state: tauri::State<'_, AppState>,
-    passphrase: String,
+    pin: String,
 ) -> Result<VaultPayload, String> {
-    if passphrase.chars().count() < 8 {
-        return Err("Use at least 8 characters".into());
-    }
+    validate_pin(&pin)?;
     if state.paths.vault.exists() {
-        return Err("A vault already exists — unlock it with your passphrase".into());
+        return Err("A vault already exists — unlock it with your PIN".into());
     }
     let kdf = KdfParams::new_default();
-    let key = derive_key(&passphrase, &kdf).map_err(|e| e.to_string())?;
+    let key = derive_key(&pin, &kdf).map_err(|e| e.to_string())?;
     let canary = secrets::seal_canary(&key, CANARY).map_err(|e| e.to_string())?;
 
     let vault = Vault::default();
     let mut file = VaultFile::new(&state.settings.device_id, Some(kdf.clone()), canary);
-    let owner = state
-        .session
-        .read()
-        .await
-        .as_ref()
-        .map(|s| account_identity(&s.account));
-    file.owner = owner.clone();
     file.vault = secrets::seal_vault(&vault, &key, &secrets::kdf_epoch(Some(&kdf)))
         .map_err(|e| e.to_string())?;
     store::write_atomic(&state.paths.vault, &file)?;
     {
         let mut settings = state.settings_rw.write().await;
-        if owner.is_some() {
-            settings.vault_owner = owner;
-        }
         settings.aad_migration_complete = true;
         let _ = store::write_settings(&state.paths.settings, &settings);
     }
@@ -701,31 +473,26 @@ pub async fn vault_create(
 #[tauri::command]
 pub async fn vault_reset(
     state: tauri::State<'_, AppState>,
-    passphrase: String,
+    pin: String,
     confirmation: String,
 ) -> Result<VaultPayload, String> {
     if confirmation != "RESET" {
         return Err("Type RESET to confirm the vault reset".into());
     }
-    if passphrase.chars().count() < 8 {
-        return Err("Use at least 8 characters".into());
-    }
+    validate_pin(&pin)?;
     if state.key.read().await.is_some() {
         return Err("Lock the vault before resetting it".into());
     }
 
-    // A reset discards the remote relationship as well: keeping `google_linked`
-    // would let the next background sync overwrite (or be overwritten by) the
-    // old bridge copy. Any live handles are already gone while locked, but the
-    // wipe also clears stale one-shot tokens and pending approvals.
+    // The vault is locked here, but a wipe still clears stale one-shot tokens
+    // and pending AI approvals before the old file is replaced.
     wipe_locked_state(state.inner()).await;
 
     let kdf = KdfParams::new_default();
-    let key = derive_key(&passphrase, &kdf).map_err(|e| e.to_string())?;
+    let key = derive_key(&pin, &kdf).map_err(|e| e.to_string())?;
     let canary = secrets::seal_canary(&key, CANARY).map_err(|e| e.to_string())?;
     let vault = Vault::default();
     let mut file = VaultFile::new(&state.settings.device_id, Some(kdf.clone()), canary);
-    file.owner = None;
     file.vault = secrets::seal_vault(&vault, &key, &secrets::kdf_epoch(Some(&kdf)))
         .map_err(|e| e.to_string())?;
     store::write_atomic(&state.paths.vault, &file)?;
@@ -733,22 +500,11 @@ pub async fn vault_reset(
     // leave that stale copy behind (M6/L2).
     let _ = store::delete_backup(&state.paths.vault);
 
-    // A stale saved key would keep pointing at the discarded vault. Linking is
-    // explicitly unlinked; the user must sign in again and adopt a remote copy.
+    // A stale saved key would keep pointing at the discarded vault.
     keyring_delete(KEY_VAULT);
-    keyring_delete(KEY_SYNC);
-    keyring_delete(KEY_OAUTH);
-    *state.session.write().await = None;
-    eprintln!(
-        "Vault reset is local only. Google sync was unlinked; sign in and explicitly adopt a remote vault to resume syncing."
-    );
     let mut settings = state.settings_rw.write().await;
     settings.key_saved = false;
-    settings.google_linked = false;
-    settings.vault_owner = None;
     settings.aad_migration_complete = true;
-    settings.synced_revision = 0;
-    settings.last_synced_at = None;
     store::write_settings(&state.paths.settings, &settings)?;
     drop(settings);
 
@@ -762,107 +518,13 @@ pub async fn vault_reset(
 #[tauri::command]
 pub async fn vault_unlock(
     state: tauri::State<'_, AppState>,
-    passphrase: String,
+    pin: String,
 ) -> Result<VaultPayload, String> {
+    validate_pin(&pin)?;
     let file = store::read(&state.paths.vault)?.ok_or("No vault on this device yet")?;
     let kdf = file.kdf.clone().ok_or("vault.json has no KDF parameters")?;
-    let key = derive_key(&passphrase, &kdf).map_err(|_| "Wrong passphrase".to_string())?;
+    let key = derive_key(&pin, &kdf).map_err(|_| "Wrong PIN".to_string())?;
     unlock_with_key(&state, &file, key).await
-}
-
-/// Joins an existing vault stored on the bridge.
-///
-/// Needed on a fresh device: the KDF salt rides in the (field-encrypted)
-/// vault document, so the same passphrase yields the same key there.
-#[tauri::command]
-pub async fn vault_adopt_remote(
-    state: tauri::State<'_, AppState>,
-    passphrase: String,
-) -> Result<VaultPayload, String> {
-    let account_id = current_account_id(&state).await?;
-    {
-        let settings = state.settings_rw.read().await;
-        if settings
-            .vault_owner
-            .as_deref()
-            .is_some_and(|owner| owner != account_id)
-            && state.paths.vault.exists()
-        {
-            return Err(
-                "This vault belongs to a different Google account. Reset the local vault before adopting another account's copy."
-                    .into(),
-            );
-        }
-    }
-    let token = ensure_access_token(&state).await?;
-    let bridge_url = state.bridge_url().await?;
-    let mut client = BridgeClient::new(&bridge_url);
-    client.set_token(Some(token));
-    let (doc, revision) = client
-        // Adoption needs the raw envelope because the KDF lives inside it.
-        // Nothing is decrypted, merged or written until the MAC and structure
-        // have been verified below (H2/L1).
-        .fetch_json_unverified()
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or("No vault found for this account yet")?;
-
-    // Validate before deriving: the KDF parameters came from an untrusted
-    // remote envelope and must never reach Argon2 without bounds checks.
-    doc.validate().map_err(|e| e.to_string())?;
-    let kdf = doc
-        .kdf
-        .clone()
-        .ok_or("The synced vault has no KDF parameters")?;
-    let key = derive_key(&passphrase, &kdf).map_err(|e| e.to_string())?;
-    doc.verify_integrity(&key).map_err(|e| e.to_string())?;
-    if !secrets::verify_canary_strict(&key, &doc.canary, CANARY) {
-        return Err("Wrong passphrase or an obsolete synced vault".into());
-    }
-    let epoch = secrets::kdf_epoch(Some(&kdf));
-    // Remote documents never get the local legacy-AAD migration fallback.
-    let vault = secrets::open_vault_strict(&doc.vault, &key, &epoch).map_err(|e| {
-        format!("The synced vault cannot be opened with the current encryption context ({e})")
-    })?;
-    // Even a properly signed remote copy cannot enable local-only AI chat
-    // permissions on this device (H2).
-    let vault = vault.without_remote_permissions();
-    // R-13/H2: a remote vault is untrusted input too. The envelope was checked
-    // above; re-check the decrypted copy before it touches disk or memory.
-    validate_vault(&vault)?;
-    vault
-        .validate_for_sync()
-        .map_err(|e| format!("Invalid synced vault: {e}"))?;
-
-    // Re-seal with the current field-bound AAD. New uploads also carry the
-    // whole-document MAC produced by the sync client.
-    let canary = secrets::seal_canary(&key, CANARY).map_err(|e| e.to_string())?;
-    let sealed_vault = secrets::seal_vault(&vault, &key, &epoch).map_err(|e| e.to_string())?;
-    let mut file = VaultFile::new(&state.settings.device_id, Some(kdf.clone()), canary);
-    file.revision = revision;
-    file.updated_at = Utc::now();
-    file.owner = Some(account_id.clone());
-    file.vault = sealed_vault;
-    store::write_atomic(&state.paths.vault, &file)?;
-
-    // Adoption replaces the local key entirely; a cached key for the old vault
-    // must not be offered at the next unlock screen.
-    keyring_delete(KEY_VAULT);
-    {
-        let mut settings = state.settings_rw.write().await;
-        settings.key_saved = false;
-        settings.vault_owner = Some(account_id);
-        settings.google_linked = true;
-        settings.aad_migration_complete = true;
-        let _ = store::write_settings(&state.paths.settings, &settings);
-    }
-
-    *state.key.write().await = Some(key);
-    *state.kdf.write().await = Some(kdf);
-    *state.vault.write().await = Some(vault.clone());
-    *state.revision.write().await = file.revision;
-    mark_synced(&state, file.revision).await;
-    Ok(sealed_payload(&vault, file.revision))
 }
 
 /// Authoritative check of whether a vault key actually exists in the keychain.
@@ -874,7 +536,7 @@ pub fn vault_saved_key_exists() -> bool {
     keyring_get(KEY_VAULT).is_some()
 }
 
-/// Unlock using the key cached in the OS keychain (no passphrase prompt).
+/// Unlock using the key cached in the OS keychain (no PIN prompt).
 #[tauri::command]
 pub async fn vault_try_auto_unlock(
     state: tauri::State<'_, AppState>,
@@ -907,7 +569,7 @@ async fn unlock_with_key(
     };
     if !canary_ok {
         return Err(if allow_legacy {
-            "Wrong passphrase".into()
+            "Wrong PIN".into()
         } else {
             "The saved vault uses an obsolete encryption context — restore a current copy or reset the vault".into()
         });
@@ -924,7 +586,7 @@ async fn unlock_with_key(
     };
 
     // Vaults written before the AAD hardening kept the same `enc:v1:` prefix.
-    // The passphrase was never wrong — the AEAD context was. Re-seal the local
+    // The PIN was never wrong — the AEAD context was. Re-seal the local
     // copy once so future opens use the strict, field-bound context.
     let legacy_canary = allow_legacy && secrets::canary_is_legacy(&key, &file.canary, CANARY);
     if legacy_vault || legacy_canary {
@@ -951,8 +613,8 @@ async fn unlock_with_key(
 }
 
 /// Closes every live transport and drops all in-memory authorisation state.
-/// Used by both `vault_lock` and `auth_sign_out`; safe when a session has
-/// already gone away (L9/H3).
+/// Used by `vault_lock` and `vault_reset`; safe when a session has already
+/// gone away (L9/H3).
 async fn wipe_locked_state(state: &AppState) {
     // Disable reconnect supervisors before closing handles: a deliberate lock
     // must never be followed by an automatic reconnect.
@@ -1044,16 +706,8 @@ pub async fn vault_get(state: tauri::State<'_, AppState>) -> Result<Option<Vault
     Ok(Some(sealed_payload(&vault, *state.revision.read().await)))
 }
 
-/// Remember that the local vault is in sync with the bridge at `revision`.
-async fn mark_synced(state: &AppState, revision: i64) {
-    let mut settings = state.settings_rw.write().await;
-    settings.synced_revision = revision;
-    settings.last_synced_at = Some(Utc::now().to_rfc3339());
-    let _ = store::write_settings(&state.paths.settings, &settings);
-}
-
-/// Serialises the read → seal → write cycle. Autosave, sync and AI tools can
-/// all reach the vault at once; without this they race on the same file.
+/// Serialises the read → seal → write cycle. Autosave and AI tools can all
+/// reach the vault at once; without this they race on the same file.
 static VAULT_IO: AsyncMutex<()> = AsyncMutex::const_new(());
 
 /// Seals `vault` into the on-disk file and keeps in-memory state in sync.
@@ -1073,7 +727,6 @@ pub(crate) async fn persist_vault(
     }
     file.revision += 1;
     file.updated_at = Utc::now();
-    file.owner = state.settings_rw.read().await.vault_owner.clone();
     let epoch = secrets::kdf_epoch(file.kdf.as_ref());
     file.vault = secrets::seal_vault(&vault, &key, &epoch).map_err(|e| e.to_string())?;
     store::write_atomic(&state.paths.vault, &file)?;
@@ -1133,95 +786,6 @@ pub async fn host_probe_os(
     }
     let revision = *state.revision.read().await;
     Ok(sealed_payload(&vault, revision))
-}
-
-/// Pull → merge (LWW + tombstones) → push to the RuTerm bridge.
-#[tauri::command]
-pub async fn vault_sync(state: tauri::State<'_, AppState>) -> Result<VaultPayload, String> {
-    let key = state.unlocked_key().await?;
-    let local = state.unlocked_vault().await?;
-    let account_id = {
-        let file = store::read(&state.paths.vault)?;
-        ensure_sync_owner(&state, file.as_ref().and_then(|f| f.owner.as_deref())).await?
-    };
-    let token = ensure_access_token(&state).await?;
-    let bridge_url = state.bridge_url().await?;
-
-    let mut client = BridgeClient::new(&bridge_url);
-    client.set_token(Some(token));
-
-    let _vault_io = VAULT_IO.lock().await;
-    let mut file = store::read(&state.paths.vault)?
-        .unwrap_or_else(|| VaultFile::new(&state.settings.device_id, None, String::new()));
-    if file.kdf.is_none() {
-        file.kdf = state.kdf.read().await.clone();
-    }
-    let epoch = secrets::kdf_epoch(file.kdf.as_ref());
-    // Local-only chat permissions never leave this device, even in an
-    // authenticated sync document (H2).
-    let mut upload_local = local.clone();
-    upload_local.settings.chat_allow_credentials = false;
-    upload_local.settings.chat_allow_vps = false;
-    let upload_local =
-        secrets::seal_vault(&upload_local, &key, &epoch).map_err(|e| e.to_string())?;
-
-    let outcome = client
-        .sync_json(
-            &key,
-            &upload_local,
-            file.kdf.clone(),
-            &file.canary,
-            &state.settings.device_id,
-            4,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    // Remote content only ever opens with the current field-bound AAD; the
-    // legacy fallback is reserved for local unlock migration (L1).
-    let merged = secrets::open_vault_strict(&outcome.vault, &key, &epoch).map_err(|e| {
-        format!(
-            "the synced vault cannot be opened with this passphrase ({e}). \
-             Every device must use the same vault passphrase."
-        )
-    })?;
-    // R-13/H2: validate the merged remote vault before persisting it. The
-    // bridge already verified the MAC and envelope before merging.
-    validate_vault(&merged)?;
-    merged
-        .validate_for_sync()
-        .map_err(|e| format!("Invalid synced vault: {e}"))?;
-    // AI-chat permissions stay local even when remote settings are newer.
-    let mut merged = merged;
-    merged.settings.chat_allow_credentials = local.settings.chat_allow_credentials;
-    merged.settings.chat_allow_vps = local.settings.chat_allow_vps;
-
-    file.revision = outcome.revision;
-    file.updated_at = Utc::now();
-    file.owner = Some(account_id.clone());
-    // Persist the merged copy under the current AAD, even when the remote copy
-    // came from a pre-hardening build.
-    file.vault = secrets::seal_vault(&merged, &key, &epoch).map_err(|e| e.to_string())?;
-    if secrets::canary_is_legacy(&key, &file.canary, CANARY) {
-        file.canary = secrets::seal_canary(&key, CANARY).map_err(|e| e.to_string())?;
-    }
-    if file.kdf.is_none() {
-        file.kdf = outcome.kdf;
-    }
-    if file.canary.is_empty() {
-        file.canary = outcome.canary;
-    }
-    store::write_atomic(&state.paths.vault, &file)?;
-
-    {
-        let mut settings = state.settings_rw.write().await;
-        settings.vault_owner = Some(account_id);
-        settings.aad_migration_complete = true;
-        let _ = store::write_settings(&state.paths.settings, &settings);
-    }
-    *state.vault.write().await = Some(merged.clone());
-    *state.revision.write().await = outcome.revision;
-    mark_synced(&state, outcome.revision).await;
-    Ok(sealed_payload(&merged, outcome.revision))
 }
 
 // -------------------------------------------------------------------- ssh

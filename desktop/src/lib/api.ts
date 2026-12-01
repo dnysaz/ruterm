@@ -162,7 +162,6 @@ export interface VaultSettings {
   font_size: number;
   font_family?: string | null;
   scrollback: number;
-  sync_interval_secs: number;
   lock_timeout_secs: number;
   copy_on_select: boolean;
   /** `__RTERM_SEALED__` from the backend — never a plaintext key. */
@@ -184,26 +183,13 @@ export interface Vault {
   updated_at?: string | null;
 }
 
-export interface GoogleAccount {
-  sub: string;
-  email: string;
-  name?: string | null;
-  picture?: string | null;
-}
-
 export interface AppStatus {
   has_vault: boolean;
   unlocked: boolean;
-  signed_in: boolean;
-  account: GoogleAccount | null;
   device_id: string;
   revision: number;
   vault_path: string;
   key_saved: boolean;
-  /** Revision as of the last successful sync (persisted). */
-  synced_revision: number;
-  /** RFC 3339 timestamp of the last successful sync, or null if never. */
-  last_synced_at: string | null;
 }
 
 export interface VaultPayload {
@@ -268,17 +254,11 @@ export const api = {
   uiSetZoom: (scale: number) => invoke<void>('ui_set_zoom', { scale }),
   uiSetTheme: (theme: string) => invoke<void>('ui_set_theme', { theme }),
 
-  authSignIn: () => invoke<GoogleAccount>('auth_sign_in'),
-  authRestore: () => invoke<GoogleAccount | null>('auth_restore'),
-  authSignOut: () => invoke<void>('auth_sign_out'),
-
-  vaultCreate: (passphrase: string) => invoke<VaultPayload>('vault_create', { passphrase }),
+  vaultCreate: (pin: string) => invoke<VaultPayload>('vault_create', { pin }),
   /** Destructive last resort: replaces the local vault with an empty one. */
-  vaultReset: (passphrase: string, confirmation: string) =>
-    invoke<VaultPayload>('vault_reset', { passphrase, confirmation }),
-  vaultUnlock: (passphrase: string) => invoke<VaultPayload>('vault_unlock', { passphrase }),
-  vaultAdoptRemote: (passphrase: string) =>
-    invoke<VaultPayload>('vault_adopt_remote', { passphrase }),
+  vaultReset: (pin: string, confirmation: string) =>
+    invoke<VaultPayload>('vault_reset', { pin, confirmation }),
+  vaultUnlock: (pin: string) => invoke<VaultPayload>('vault_unlock', { pin }),
   vaultAutoUnlock: () => invoke<VaultPayload | null>('vault_try_auto_unlock'),
   /** Read-only probe: is there actually a saved key? Never deletes. */
   vaultSavedKeyExists: () => invoke<boolean>('vault_saved_key_exists'),
@@ -287,7 +267,6 @@ export const api = {
   vaultLock: () => invoke<void>('vault_lock'),
   vaultGet: () => invoke<VaultPayload | null>('vault_get'),
   vaultSave: (vault: Vault) => invoke<VaultPayload>('vault_save', { vault }),
-  vaultSync: () => invoke<VaultPayload>('vault_sync'),
 
   // BYOK AI chat — the key is written/read entirely inside Rust.
   chatConfig: () => invoke<ChatConfig>('chat_config'),

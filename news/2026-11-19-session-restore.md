@@ -6,7 +6,7 @@ SSH/PTY session is re-attached in place: nothing reconnects, nothing is lost.
 
 - **App restart** restores the same layout; SSH tabs reconnect automatically,
   local shells respawn in the same directory, and each tab carries up to 1000
-  lines of scrollback with you (local-only, never synced, toggleable in
+  lines of scrollback with you (local-only, toggleable in
   Settings).
 - **Quick-connect tabs** (`ssh you@host:port` from the home screen) now persist
   too — reconnected via your SSH agent, with an in-terminal password prompt as

@@ -5,9 +5,9 @@
  * so RuTerm persists the *content* instead: what you read stays readable after
  * a restart, and SSH/local sessions reconnect into a fresh shell below it.
  *
- * The snapshot is plain text with ANSI escapes in localStorage. It never
- * syncs, never joins the vault, and can contain sensitive output — so it is
- * OFF by default, erased on lock/sign-out, and users must opt in explicitly.
+ * The snapshot is plain text with ANSI escapes in localStorage. It stays
+ * local, never joins the vault, and can contain sensitive output — so it is
+ * OFF by default, erased on lock/vault reset, and users must opt in explicitly.
  */
 
 const KEY = 'rterm.scrollback.v1';

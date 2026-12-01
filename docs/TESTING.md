@@ -10,11 +10,9 @@ cargo test --workspace
 What `rterm-core` covers:
 
 - `crypto` — key derivation, seal/open round-trip, distinct ciphertext every
-  time (random nonce), wrong passphrase fails.
-- `model` — per-entity LWW merge, tombstone wins over the older version, an
-  entity present on only one side is kept.
-- `bridge` / `drive` — sync client; network tests are skipped without credentials.
-- `oauth` — id_token / account parsing.
+  time (random nonce), wrong key fails.
+- `model` — schema defaults, per-entity timestamps/tombstones, vault helpers.
+- `ssh` — connect/auth/pinning paths exercised through the CLI harness.
 
 Frontend:
 
@@ -77,23 +75,21 @@ Run `cd desktop && npm run tauri dev`.
 
 ### Onboarding
 
-- [ ] The landing screen shows **Sign in with Google** and
-  **Use without Google**.
-- [ ] Login opens the browser; after consent the window returns and the email shows.
-- [ ] On first sign-in: the **Create vault** screen appears.
-- [ ] A passphrase shorter than 8 characters is rejected.
-- [ ] A mismatched confirmation is rejected.
+- [ ] First run shows **Create PIN** and **Verify PIN** — no account or browser step.
+- [ ] A PIN shorter or longer than 8 digits is rejected.
+- [ ] A mismatched verify PIN is rejected.
 - [ ] After creation the vault screen opens; `vault.json` appears in
   `~/Library/Application Support/app.rterm/`.
+- [ ] A fresh install with no `vault.json` returns to the two-field setup.
+- [ ] An existing vault shows a single **PIN** field (no verify field).
 
 ### Vault & hosts
 
 - [ ] Add a host with a password; it is saved and shows in the sidebar.
-- [ ] Close and reopen the app: auto-unlock from the keychain (no passphrase).
-- [ ] On a second device (empty data folder): Google sign-in → **Retrieve from
-  the sync bridge** → same passphrase → the vault and its hosts appear.
-- [ ] **Lock vault** → the unlock screen appears; a wrong passphrase shows a
-  clear error.
+- [ ] Opt in to **Remember key**, close and reopen the app: it auto-unlocks
+      without asking for the PIN.
+- [ ] Turn **Remember key** off: the next launch asks for the PIN again.
+- [ ] **Lock vault** → the unlock screen appears; a wrong PIN shows a clear error.
 - [ ] Edit a host (⋯ button or double-click) → changes persist.
 - [ ] Delete a host → it disappears from the list (the tombstone stays in the JSON).
 - [ ] Generate an Ed25519 key from the host form → a new identity appears in the picker.
@@ -110,14 +106,15 @@ Run `cd desktop && npm run tauri dev`.
 - [ ] `top`, `vim`, 256/truecolor colours render correctly.
 - [ ] Closing a tab terminates the session (check `ps` on the server).
 
-### Sync
+### AI chat & local agents
 
-- [ ] **Sync now** → a notification showing the new revision.
-- [ ] Open the app on a second device with the same client ID + account +
-  passphrase → hosts appear.
-- [ ] Edit a host on device A, then sync; sync on device B; the newest change wins.
-- [ ] Delete a host on A, sync; sync on B; the host does not come back.
-- [ ] Add a host offline on B (no sign-in), sync after signing in → merge, not overwrite.
+- [ ] The gear button opens Settings directly to the AI section.
+- [ ] The OpenRouter keys link opens `https://openrouter.ai/keys` in one click.
+- [ ] After saving a key, IPC responses expose only `__RTERM_SEALED__`.
+- [ ] **Test connection** reports `Connected — AI replied: Hello World!`.
+- [ ] The `< >` button opens the chat drawer; chat works after a soft reload.
+- [ ] Launching an installed agent writes a 0600 config under
+  `~/.ruterm/agents/<id>/` and the loopback MCP bridge answers.
 
 ### File security
 
@@ -129,17 +126,16 @@ jq '.vault.hosts[0] | {label, address, username, auth}' vault.json
 - [ ] `label`, `address`, `username`, `tags` are readable in plaintext.
 - [ ] `auth.Password.password` is shaped `enc:v1:<nonce>:<ciphertext>`.
 - [ ] `kdf.alg` = `argon2id`; `canary` is also `enc:v1:…`.
-- [ ] In D1 (`wrangler d1 execute rterm-sync --remote --command "SELECT blob FROM vaults"`), the document carries `kdf` + `canary` (not secret) and the
-  vault's secrets remain `enc:v1:…`.
 - [ ] `jq '.vault.hosts[0].auth' vault.json` does not leak the password.
-- [ ] Wrong passphrase → clear error; the file is unchanged.
+- [ ] Wrong PIN → clear error; the file is unchanged.
 - [ ] `vault.json.bak` exists after the second save.
-- [ ] `security find-generic-password -s app.rterm` shows the keychain item.
+- [ ] `security find-generic-password -s app.rterm -a vault-key` shows the
+      keychain item only when **Remember key** is enabled.
 
-### After sign-in
+### After unlock
 
-- [ ] Restart the app → Google sign-in is restored without a browser (from the keychain).
-- [ ] **Sign out** in Settings → `auth_restore` no longer succeeds.
+- [ ] Restart with **Remember key** on → the vault opens without the PIN.
+- [ ] **Lock vault** clears the in-memory key and closes live SSH tabs.
 - [ ] Settings shows the vault location, device ID, and version.
 
 ## 4. Reset
@@ -148,24 +144,18 @@ jq '.vault.hosts[0] | {label, address, username, auth}' vault.json
 # local (vault + settings)
 rm -rf ~/Library/Application\ Support/app.rterm
 
-# keychain
+# keychain (only if Remember key was enabled)
 security delete-generic-password -s app.rterm -a vault-key 2>/dev/null
-security delete-generic-password -s app.rterm -a sync-refresh 2>/dev/null
-security delete-generic-password -s app.rterm -a oauth-refresh 2>/dev/null
-security delete-generic-password -s app.rterm -a account 2>/dev/null
-
-# D1 document (via wrangler; ciphertext only)
-# wrangler d1 execute rterm-sync --remote --command "DELETE FROM users WHERE email = 'you@example.com'"
-# (cascade: devices + refresh_tokens + vaults)
 ```
 
 ## 5. Regressions to watch
 
 - Never store a plaintext password/private key in `vault.json`.
 - `seal_str` must be idempotent: values already marked `enc:v1:` are not sealed
-  twice (otherwise sync would double-encrypt ciphertext).
+  twice.
 - `ssh_open` must accept the `session_id` from the UI; do not go back to the
   "Rust picks the id" pattern — the frontend listener would register too late.
-- `vault_sync` must use `JsonSyncDoc` + revision CAS, not a whole-file envelope.
-- File writes must remain atomic (tmp + fsync + rename) and keep the
-  `.bak`.
+- File writes must remain atomic (tmp + fsync + rename) and keep the `.bak`.
+- The raw OpenRouter key must never cross IPC; only `__RTERM_SEALED__` is safe.
+- `mcp::Bridge` must stay bound to loopback with a per-launch token; do not
+  confuse it with the removed cloud bridge.

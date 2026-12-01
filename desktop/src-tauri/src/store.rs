@@ -91,11 +91,6 @@ pub struct VaultFile {
     /// Sealed known string, used to verify a derived key.
     #[serde(default)]
     pub canary: String,
-    /// Google account identity that owns this vault's remote copy (`sub`, or a
-    /// normalised email). Stored locally so switching accounts cannot silently
-    /// upload this vault to a different remote (H3).
-    #[serde(default)]
-    pub owner: Option<String>,
     pub vault: Vault,
 }
 
@@ -108,7 +103,6 @@ impl VaultFile {
             updated_at: Utc::now(),
             kdf,
             canary,
-            owner: None,
             vault: Vault::default(),
         }
     }
@@ -197,27 +191,11 @@ pub fn clean_orphaned_temp_files(dir: &Path) {
     }
 }
 
-/// Small key/value file for app preferences (client id, device id, …).
+/// Small key/value file for local app preferences.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct AppSettings {
-    #[serde(default = "default_client_id")]
-    pub google_client_id: String,
-    /// RuTerm bridge base URL (e.g. `https://sync.example.com`). Public
-    /// endpoint, not a secret. Set once in this file (or bake in at build
-    /// time with RTERM_BRIDGE_URL); there is intentionally no UI for it.
-    #[serde(default)]
-    pub bridge_url: String,
     #[serde(default)]
     pub device_id: String,
-    /// Set once Google sign-in succeeds, so startup does not touch the OS
-    /// keychain (and macOS does not prompt) before the user ever linked one.
-    #[serde(default)]
-    pub google_linked: bool,
-    /// Google account identity allowed to sync this vault (`sub`, or a
-    /// normalised email). A different signed-in account requires an explicit
-    /// reset or adoption before any upload (H3).
-    #[serde(default)]
-    pub vault_owner: Option<String>,
     /// Set once the local vault has been re-sealed with the current field AAD.
     /// After that the legacy empty-AAD compatibility path is disabled (L1).
     #[serde(default)]
@@ -226,37 +204,18 @@ pub struct AppSettings {
     /// offer "unlock with saved key" instead of prompting on every launch.
     #[serde(default)]
     pub key_saved: bool,
-    /// Revision of the vault as of the last successful sync. The UI shows
-    /// "synced" only when the local vault revision matches this.
-    #[serde(default)]
-    pub synced_revision: i64,
-    /// RFC 3339 timestamp of the last successful sync, if any.
-    #[serde(default)]
-    pub last_synced_at: Option<String>,
     /// Active interface theme, mirrored here so the AI chat can read it.
     /// The webview profile is still the source of truth on launch.
     #[serde(default)]
     pub ui_theme: String,
 }
 
-pub fn default_client_id() -> String {
-    // The Desktop OAuth client from the project's Google Cloud console.
-    // Public identifier — PKCE, no secret. Shared by every platform build.
-    "862686830243-0puhqofdgvdij8curlen9ic1odc2je7g.apps.googleusercontent.com".to_string()
-}
-
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            google_client_id: default_client_id(),
-            bridge_url: String::new(),
             device_id: uuid::Uuid::new_v4().to_string(),
-            google_linked: false,
-            vault_owner: None,
             aad_migration_complete: false,
             key_saved: false,
-            synced_revision: 0,
-            last_synced_at: None,
             ui_theme: "dark".into(),
         }
     }

@@ -18,7 +18,6 @@
   import {
     app,
     applyVaultPayload,
-    changeAccount,
     deleteHost,
     deleteNote,
     fail,
@@ -28,8 +27,6 @@
     notify,
     saveHost,
     saveNote,
-    syncNow,
-    syncQuiet,
   } from '#lib/state.svelte';
   import HostAvatar from './HostAvatar.svelte';
   import HostForm from './HostForm.svelte';
@@ -551,11 +548,6 @@
           Number(b.favorite) - Number(a.favorite) || a.label.localeCompare(b.label),
       ),
   );
-  const account = $derived(app.status?.account ?? null);
-  const accountName = $derived(account?.name ?? account?.email ?? 'Local mode');
-  const accountInitial = $derived(accountName.slice(0, 1).toUpperCase());
-
-
   /**
    * Every click opens a new session — the same host may run in several tabs at
    * once (e.g. a long build in one, a shell in another).
@@ -758,7 +750,6 @@
     try {
       await saveNote({ ...note, body });
       syncNoteTabTitle({ ...note, body });
-      void syncQuiet();
     } catch (error) {
       fail(error);
     }
@@ -768,7 +759,6 @@
     const favorite = !note.favorite;
     try {
       await saveNote({ ...note, favorite });
-      void syncQuiet();
       notify(
         favorite
           ? `Note '${noteTitle(note.body)}' added to favorites`
@@ -786,7 +776,6 @@
     try {
       await deleteNote(note.id);
       closeTab(`note-${note.id}`);
-      void syncQuiet();
     } catch (error) {
       fail(error);
     }
@@ -2102,15 +2091,6 @@
         >
           <Icon name="settings" size={18} />
         </button>
-        <button
-          class="icon-btn"
-          title="Sync now"
-          aria-label="Sync now"
-          disabled={app.busy || !app.status?.signed_in}
-          onclick={() => void syncNow()}
-        >
-          <Icon name="sync" size={18} />
-        </button>
         <button class="icon-btn" title="Lock vault" aria-label="Lock vault" onclick={() => void lock()}>
           <Icon name="lock" size={18} />
         </button>
@@ -2130,37 +2110,9 @@
           </button>
         </div>
         <div class="side-account">
-          {#if account}
-            {#if account.picture}
-              <img class="who-avatar" src={account.picture} alt="" referrerpolicy="no-referrer" />
-            {:else}
-              <span class="who-avatar letter" aria-hidden="true">{accountInitial}</span>
-            {/if}
-          {:else}
-            <span class="dot" class:signed={app.status?.signed_in}></span>
-          {/if}
-          <span class="who" title={accountName}>{accountName}</span>
+          <span class="dot"></span>
+          <span class="who" title="Local only vault">Local only</span>
           <span class="spacer"></span>
-          {#if account}
-            <button
-              class="icon-btn"
-              title="Change account"
-              aria-label="Change account"
-              disabled={app.busy}
-              onclick={() => void changeAccount()}
-            >
-              <Icon name="refresh" size={15} stroke={2.3} />
-            </button>
-          {/if}
-          <button
-            class="icon-btn"
-            title="Sync now"
-            aria-label="Sync now"
-            disabled={app.busy || !app.status?.signed_in}
-            onclick={() => void syncNow()}
-          >
-            <Icon name="sync" size={15} stroke={2.3} />
-          </button>
           <button class="icon-btn" title="Lock vault" aria-label="Lock vault" onclick={() => void lock()}>
             <Icon name="lock" size={15} stroke={2.3} />
           </button>
@@ -2707,7 +2659,7 @@
       oncancel={() => (noteToDelete = null)}
       onconfirm={() => void confirmDeleteNote()}
     >
-      <p>The note <strong>{noteTitle(noteToDelete.body)}</strong> will be removed from your vault — on this device and everywhere it syncs.</p>
+      <p>The note <strong>{noteTitle(noteToDelete.body)}</strong> will be removed from your vault on this device.</p>
     </ConfirmDialog>
   {/if}
 

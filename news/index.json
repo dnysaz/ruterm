@@ -1,13 +1,20 @@
 {
   "version": 1,
-  "generated_at": "2026-11-24T07:32:31.111Z",
+  "generated_at": "2026-12-01T03:56:06.517Z",
   "entries": [
+    {
+      "file": "2026-12-01-local-only.md",
+      "date": "2026-12-01",
+      "title": "RuTerm is now fully local",
+      "summary": "No cloud, no account, no sync server — just your SSH vault, your 8-digit PIN and your data on the device you already trust.",
+      "sha256": "ee825a6d7f9ad0766481d92d38724ef28bb797a875e9cab8a33b4d4f83c8ee32"
+    },
     {
       "file": "2026-11-24-security-hardening-26-fixes.md",
       "date": "2026-11-24",
       "title": "Security hardening: 26 fixes in one pass",
-      "summary": "A full audit of the webview, IPC commands, vault sync and release pipeline turned into 26 concrete fixes — 4 High, 12 Medium and 10 Low. Your everyday workflow ",
-      "sha256": "2983624b228d4a1a39d41d5af0e00bc16044b189d8ae2dbc22486c1e81f2425c"
+      "summary": "A full audit of the webview, IPC commands and release pipeline turned into 26 concrete fixes — 4 High, 12 Medium and 10 Low. Your everyday workflow stays the sa",
+      "sha256": "d3815be24cffc255d7c82ee77f28a95b0811d58f61a9a03eeedb606a592a4866"
     },
     {
       "file": "2026-11-24-notes-chat-and-safer-tabs.md",
@@ -42,7 +49,7 @@
       "date": "2026-11-21",
       "title": "RuTerm AI Chat: BYOK, tools that know your vault, and a real fullscreen tab",
       "summary": "RuTerm now ships its own AI chat panel with Bring Your Own OpenRouter key — no extra app, no server, and no agent install on your VPS.",
-      "sha256": "fe5a4a35b19097853fd552e1a96c18f5f671d75bd9a5321fd8b5342dfad9d5ef"
+      "sha256": "92a3d50943d527826aa365353967eed97324a9073a1d4cb8bd190b0a5ecd37cc"
     },
     {
       "file": "2026-11-21-auto-reconnect-and-interactive-tools.md",
@@ -70,7 +77,7 @@
       "date": "2026-11-20",
       "title": "Your old key still works — and a calmer home screen",
       "summary": "Older vaults now open with the correct encryption context, so your existing key is accepted again and re-sealed automatically.",
-      "sha256": "b458f6f143593afe64f60e65383cb5ede81be547bfbb1820d82a07638215b9c7"
+      "sha256": "12b0ac8735670d11592d4bcc84b9a6b7e2496efdc96a19f758e84cfa86f01830"
     },
     {
       "file": "2026-11-20-sftp-streaming.md",
@@ -84,7 +91,7 @@
       "date": "2026-11-20",
       "title": "A tougher app under the hood",
       "summary": "Most of this update is invisible. It closes a long list of ways things could go",
-      "sha256": "80909f0fdfb83a82ca75622e578436cab3a10d6d3d4685dc6d51e06e96de7638"
+      "sha256": "a94778aeca5f5fc1e886b58253519d1fe6327bee2d29c78472945680b2dcab30"
     },
     {
       "file": "2026-11-20-security-followup.md",
@@ -101,18 +108,11 @@
       "sha256": "5558235bcb833f32ada39a90dd53037f79dc6df141d66e168e173d20fa2ffeff"
     },
     {
-      "file": "2026-11-19-sync.md",
-      "date": "2026-11-19",
-      "title": "Sync that tells you the truth",
-      "summary": "Your vault's sync status is now honest and visible:",
-      "sha256": "87c221cea5475334308df390a3530a8439f30fe84df29e139679efe4468fcae0"
-    },
-    {
       "file": "2026-11-19-session-restore.md",
       "date": "2026-11-19",
       "title": "Cmd+R is a no-op — and the app picks up where you left off",
       "summary": "Reload (⌘R) no longer tears down your sessions. Your layout — tab order,",
-      "sha256": "dcd6a013a62844642708aa63ca2de3a3dcd74979e4781103ec2178e1f5016570"
+      "sha256": "da03ecdffe62d28dac958e8fd61fbb6711143ebf68c92416cbd83a840c4b06bf"
     },
     {
       "file": "2026-11-19-quick-connect.md",
@@ -124,9 +124,9 @@
     {
       "file": "2026-11-19-notes.md",
       "date": "2026-11-19",
-      "title": "Notes, synced with everything else",
+      "title": "Notes in your local vault",
       "summary": "RuTerm now has free-form Markdown notes, stored in the same vault as your",
-      "sha256": "147407ba57d23cecf59fa4d3f5597e6ca83debf47cfc8700bd83cc63a12c0c0b"
+      "sha256": "6dc9d31fbd7695dafeb155a13069ec812ad59af8ded026b8bd88189f231f2bd0"
     },
     {
       "file": "2026-11-19-macos-native.md",
@@ -140,7 +140,7 @@
       "date": "2026-11-19",
       "title": "Wallpaper, your way — photos, patterns, and your own image",
       "summary": "Settings → Background now lets you set the backdrop for the whole app:",
-      "sha256": "6c6d5adbd457bbda27a1dad2858409b7c35ed24fb5866f855e33b626534be93f"
+      "sha256": "24e6b3bbe20da7604615b58b6954e62471593d6804e6899f0535122a14dbaff1"
     },
     {
       "file": "2026-11-18-whats-new.md",
@@ -154,7 +154,7 @@
       "date": "2026-11-18",
       "title": "Settings & host editor became full tabs",
       "summary": "No more slide-over sheets. Settings and the host editor now open as regular",
-      "sha256": "4cbae2c45236b71cfb6ee920b873b028d869d183999633de2cfff1d1a64effc5"
+      "sha256": "75456b48f2ee9e927e72c8acdb4731c0639fcb7ebdc67414cb7f3ff725767057"
     },
     {
       "file": "2026-11-18-fresh-look.md",

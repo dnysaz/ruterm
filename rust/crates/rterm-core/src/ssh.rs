@@ -160,8 +160,8 @@ pub fn inspect_private_key(pem: &str, passphrase: Option<&str>) -> Result<Import
     if trimmed.is_empty() {
         return Err(SshError::InvalidKey("the file is empty".into()));
     }
-    let key = decode_secret_key(trimmed, passphrase)
-        .map_err(|e| SshError::InvalidKey(e.to_string()))?;
+    let key =
+        decode_secret_key(trimmed, passphrase).map_err(|e| SshError::InvalidKey(e.to_string()))?;
     let fingerprint = key.public_key().fingerprint(HashAlg::Sha256).to_string();
     let kind = match key.algorithm() {
         russh::keys::ssh_key::Algorithm::Ed25519 => "ed25519",
@@ -180,8 +180,6 @@ pub fn inspect_private_key(pem: &str, passphrase: Option<&str>) -> Result<Import
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(tag = "policy", rename_all = "snake_case")]
 pub enum HostKeyPolicy {
-    /// Accept anything (used for the very first connection preview only).
-    AcceptAll,
     /// Trust on first use: accept and let the UI pin the fingerprint.
     TrustOnFirstUse,
     /// Strict: only accept the pinned fingerprint.
@@ -292,16 +290,17 @@ pub(crate) async fn connect_and_authenticate(target: &SshTarget) -> Result<Authe
 
     let (fingerprint, banner) = {
         // F-47: handle poisoning without panicking the IPC task.
-        let observed = fingerprint_slot
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let observed = fingerprint_slot.lock().unwrap_or_else(|e| e.into_inner());
         (
             observed.fingerprint.clone().unwrap_or_default(),
             observed.banner.clone(),
         )
     };
 
-    if let HostKeyPolicy::Pinned { fingerprint: expected } = &target.host_key_policy {
+    if let HostKeyPolicy::Pinned {
+        fingerprint: expected,
+    } = &target.host_key_policy
+    {
         // F-46: fail closed. An empty/absent observed fingerprint must never
         // silently satisfy a pinned policy.
         if fingerprint.is_empty() || expected != &fingerprint {
@@ -336,8 +335,10 @@ impl client::Handler for Handler {
             observed.fingerprint = Some(fingerprint.clone());
         }
         Ok(match &self.policy {
-            HostKeyPolicy::AcceptAll | HostKeyPolicy::TrustOnFirstUse => true,
-            HostKeyPolicy::Pinned { fingerprint: pinned } => pinned == &fingerprint,
+            HostKeyPolicy::TrustOnFirstUse => true,
+            HostKeyPolicy::Pinned {
+                fingerprint: pinned,
+            } => pinned == &fingerprint,
         })
     }
 
@@ -496,9 +497,7 @@ async fn authenticate(
                 .as_ref()
                 .filter(|i| &i.id == identity_id)
                 .ok_or(SshError::MissingIdentity)?;
-            let pass = passphrase
-                .clone()
-                .or_else(|| identity.passphrase.clone());
+            let pass = passphrase.clone().or_else(|| identity.passphrase.clone());
             let key = decode_secret_key(&identity.private_key, pass.as_deref())
                 .map_err(|e| SshError::InvalidKey(e.to_string()))?;
             let hash = session.best_supported_rsa_hash().await?.flatten();
@@ -531,12 +530,7 @@ async fn authenticate(
                 for identity in keys {
                     let public = identity.public_key().into_owned();
                     let result = session
-                        .authenticate_publickey_with(
-                            user.clone(),
-                            public,
-                            None,
-                            &mut agent,
-                        )
+                        .authenticate_publickey_with(user.clone(), public, None, &mut agent)
                         .await
                         .map_err(|e| SshError::Agent(e.to_string()))?;
                     if result.success() {
@@ -631,7 +625,11 @@ pub async fn open_shell(target: SshTarget, size: TermSize) -> Result<SshSession,
                 }
             }
         }
-        let _ = evt.send(SshEvent::Closed { reason: "channel closed".into() }).await;
+        let _ = evt
+            .send(SshEvent::Closed {
+                reason: "channel closed".into(),
+            })
+            .await;
     });
 
     Ok(SshSession {
@@ -665,7 +663,9 @@ pub async fn probe_os(target: SshTarget) -> Result<String, SshError> {
             break;
         }
         if line.starts_with("name=") {
-            let rest = line["name=".len()..].trim_matches(|c| c == '"' || c == '\'').to_string();
+            let rest = line["name=".len()..]
+                .trim_matches(|c| c == '"' || c == '\'')
+                .to_string();
             if !rest.is_empty() && os_id.is_none() {
                 os_id = Some(rest);
             }
@@ -676,8 +676,12 @@ pub async fn probe_os(target: SshTarget) -> Result<String, SshError> {
         return Ok(normalize_os_id(&id));
     }
 
-    if text.contains("darwin") { return Ok("macos".into()); }
-    if text.contains("linux") { return Ok("linux".into()); }
+    if text.contains("darwin") {
+        return Ok("macos".into());
+    }
+    if text.contains("linux") {
+        return Ok("linux".into());
+    }
     if text.contains("windows") || text.contains("mingw") || text.contains("cygwin") {
         return Ok("windows".into());
     }
@@ -690,8 +694,9 @@ fn normalize_os_id(raw: &str) -> String {
         .replace(['"', '\''], "")
         .replace([' ', '-'], "_");
     let canonical = match id.as_str() {
-        "ubuntu" | "kubuntu" | "lubuntu" | "xubuntu" | "zorin"
-        | "neon" | "kubuntu_neon" => "ubuntu",
+        "ubuntu" | "kubuntu" | "lubuntu" | "xubuntu" | "zorin" | "neon" | "kubuntu_neon" => {
+            "ubuntu"
+        }
         "linuxmint" | "mint" => "mint",
         "pop_os" | "pop" => "pop",
         "elementary" => "elementary",
@@ -705,10 +710,18 @@ fn normalize_os_id(raw: &str) -> String {
         "centos" | "centos_stream" => "centos",
         "rocky" | "rockylinux" => "rocky",
         "almalinux" | "alma" => "alma",
-        "ol" | "oracle" | "amzn" | "amazon" | "amazon_linux" | "amazonlinux"
-        | "azure_linux" => "linux",
-        "suse" | "sles" | "sle" | "sle_bci" | "opensuse" | "opensuse_leap"
-        | "opensuse_tumbleweed" | "tumbleweed" | "leap" => "suse",
+        "ol" | "oracle" | "amzn" | "amazon" | "amazon_linux" | "amazonlinux" | "azure_linux" => {
+            "linux"
+        }
+        "suse"
+        | "sles"
+        | "sle"
+        | "sle_bci"
+        | "opensuse"
+        | "opensuse_leap"
+        | "opensuse_tumbleweed"
+        | "tumbleweed"
+        | "leap" => "suse",
         "alpine" => "alpine",
         "gentoo" => "gentoo",
         "freebsd" => "freebsd",
@@ -766,9 +779,7 @@ pub async fn exec_once(target: SshTarget, command: &str) -> Result<ExecOutput, S
         .await
         .map_err(|_| SshError::Timeout)??;
     if let HostKeyPolicy::Pinned { fingerprint } = &target.host_key_policy {
-        let observed = fingerprint_slot
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let observed = fingerprint_slot.lock().unwrap_or_else(|e| e.into_inner());
         // F-46: no observed fingerprint is a failure, not a pass.
         match &observed.fingerprint {
             Some(actual) if fingerprint == actual => {}

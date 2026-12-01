@@ -338,9 +338,8 @@
     }}
   >
     <p>
-      <strong>“{draft.label || draft.address}”</strong> will be removed from your vault —
-      on this device and everywhere it syncs. Open tabs for this host will be closed and
-      their scrollback erased.
+      <strong>“{draft.label || draft.address}”</strong> will be removed from your vault on
+      this device. Open tabs for this host will be closed and their scrollback erased.
     </p>
     <p class="muted tiny">Sealed secrets are destroyed with the record and cannot be recovered.</p>
   </ConfirmDialog>

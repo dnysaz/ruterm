@@ -14,7 +14,6 @@ use chacha20poly1305::{
 };
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
 
 use crate::model::Vault;
@@ -260,46 +259,6 @@ pub fn open_bytes(
         .map_err(|_| CryptoError::Decrypt)
 }
 
-/// HMAC-SHA256 over an arbitrary byte string, keyed with the vault key.
-///
-/// Used for the sync-document integrity MAC: field-level AEAD protects the
-/// secrets, but the surrounding metadata (revision, tombstones, timestamps,
-/// settings) also needs to be authenticated before a remote document is merged.
-/// Keeping the primitive here means the MAC is always derived from the same
-/// `SecretKey` that opens the vault, never from a renderer-supplied value.
-pub fn sync_mac(key: &SecretKey, message: &[u8]) -> [u8; 32] {
-    let mut ipad = zeroize::Zeroizing::new([0x36u8; 64]);
-    let mut opad = zeroize::Zeroizing::new([0x5cu8; 64]);
-    let bytes = key.as_bytes();
-    for i in 0..KEY_LEN {
-        ipad[i] ^= bytes[i];
-        opad[i] ^= bytes[i];
-    }
-    let inner = {
-        let mut hasher = Sha256::new();
-        hasher.update(&*ipad);
-        hasher.update(message);
-        hasher.finalize()
-    };
-    let mut hasher = Sha256::new();
-    hasher.update(&*opad);
-    hasher.update(inner);
-    let digest = hasher.finalize();
-    let mut out = [0u8; 32];
-    out.copy_from_slice(&digest);
-    out
-}
-
-/// Constant-time equality for MACs. Length differences are public.
-pub fn mac_equal(expected: &[u8], actual: &[u8]) -> bool {
-    let mut diff = expected.len() ^ actual.len();
-    for i in 0..expected.len().max(actual.len()) {
-        diff |=
-            (expected.get(i).copied().unwrap_or(0) ^ actual.get(i).copied().unwrap_or(0)) as usize;
-    }
-    diff == 0
-}
-
 pub fn seal_vault(
     vault: &Vault,
     key: &SecretKey,
@@ -493,18 +452,6 @@ mod tests {
         let (sealed, _) = seal_vault_with_passphrase(&vault, "right").unwrap();
         // Uses default (expensive) params, so just check it errors.
         assert!(open_vault_with_passphrase(&sealed, "wrong").is_err());
-    }
-
-    #[test]
-    fn sync_mac_is_key_dependent_and_detects_changes() {
-        let key = SecretKey::from_bytes([7u8; KEY_LEN]);
-        let other = SecretKey::from_bytes([8u8; KEY_LEN]);
-        let message = br#"{"schema":1,"revision":3,"vault":{"hosts":[]}}"#;
-        let mac = sync_mac(&key, message);
-        assert!(mac_equal(&mac, &sync_mac(&key, message)));
-        assert!(!mac_equal(&mac, &sync_mac(&other, message)));
-        assert!(!mac_equal(&mac, &sync_mac(&key, b"tampered")));
-        assert!(!mac_equal(&mac, &mac[..16]));
     }
 
     #[test]

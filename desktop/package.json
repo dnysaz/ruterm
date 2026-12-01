@@ -1,7 +1,7 @@
 {
   "name": "ruterm",
-  "version": "0.1.2",
-  "description": "RuTerm — open-source SSH workspace for the desktop: local JSON vault, sealed secrets, credential-encrypted sync",
+  "version": "0.2.0",
+  "description": "RuTerm — open-source local-only SSH workspace for the desktop: 8-digit PIN vault, sealed secrets, BYOK AI chat",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
