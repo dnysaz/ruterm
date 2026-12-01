@@ -1,9 +1,9 @@
 # RuTerm installer for Windows — downloads the latest GitHub Release and installs it.
 #
-#   irm https://raw.githubusercontent.com/dnysaz/ruterm-app/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/dnysaz/ruterm/main/install.ps1 | iex
 #
 # What it does:
-#   1. Queries the GitHub API for the latest release of dnysaz/ruterm-app.
+#   1. Queries the GitHub API for the latest release of dnysaz/ruterm.
 #   2. Downloads the NSIS *-setup.exe installer (silent mode).
 #   3. Requires a matching entry in the published SHA256SUMS; a missing or
 #      mismatched checksum aborts the install.
@@ -13,7 +13,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-$Repo = 'dnysaz/ruterm-app'
+$Repo = 'dnysaz/ruterm'
 $Api  = "https://api.github.com/repos/$Repo"
 
 Write-Host '==> RuTerm installer — Windows/x64' -ForegroundColor Cyan

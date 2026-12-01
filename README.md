@@ -168,17 +168,17 @@ The frontend calls Rust directly through Tauri — no FFI/JNI/ObjC layer.
 macOS / Linux — one line, verified against the release checksums:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dnysaz/ruterm-app/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/dnysaz/ruterm/main/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/dnysaz/ruterm-app/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/dnysaz/ruterm/main/install.ps1 | iex
 ```
 
 Or download the installers manually from the
-[releases page](https://github.com/dnysaz/ruterm-app/releases):
+[releases page](https://github.com/dnysaz/ruterm/releases):
 `.dmg` (macOS) · `*-setup.exe` / `.msi` (Windows) · `.deb` / `.AppImage` (Linux).
 
 Builds are unsigned: macOS → right-click → **Open** (or System Settings →
@@ -196,8 +196,8 @@ xcode-select --install   # if needed
 node -v                  # Node 20+
 rustc -V                 # Rust stable 1.80+
 
-git clone https://github.com/dnysaz/ruterm-app.git
-cd ruterm-app/desktop
+git clone https://github.com/dnysaz/ruterm.git
+cd ruterm/desktop
 npm install
 npm run tauri dev
 ```

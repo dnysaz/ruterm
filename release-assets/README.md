@@ -1,7 +1,7 @@
 # RuTerm installers
 
-**Latest: [v0.1.2](v0.1.2/)** — fixes the Windows startup crash and the local
-terminal shell error. Use that folder.
+**Latest: [v0.2.0](v0.2.0/)** — the first **local-only** release: no cloud sync, no
+Google sign-in, just an 8-digit local PIN vault. Use that folder.
 
 The files in this folder are the archived `v0.1.0` installers, copied from the
 GitHub release for tag `v0.1.0` (commit `70f4c7e`) so they can still be

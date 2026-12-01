@@ -8,8 +8,8 @@ edition = "2021"
 license = "MIT"
 authors = ["RuTerm contributors"]
 description = "RuTerm — open-source SSH workspace for the desktop"
-repository = "https://github.com/dnysaz/ruterm-app"
-homepage = "https://github.com/dnysaz/ruterm-app"
+repository = "https://github.com/dnysaz/ruterm"
+homepage = "https://github.com/dnysaz/ruterm"
 
 [workspace.dependencies]
 anyhow = "1"

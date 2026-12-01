@@ -16,9 +16,9 @@ That's it — `npm run dev` / `npm run build` regenerates the bundle automatical
 
 - **Bundled**: `desktop/static/news/` is generated from this folder at dev/build time —
   the app works offline with the last bundled state.
-- **From GitHub** (once the repo is public at `github.com/dnysaz/ruterm-app`):
+- **From GitHub** (once the repo is public at `github.com/dnysaz/ruterm`):
   the app fetches `news/index.json` + the `.md` files from
-  `raw.githubusercontent.com/dnysaz/ruterm-app/<pinned-commit>/news/` on every
+  `raw.githubusercontent.com/dnysaz/ruterm/<pinned-commit>/news/` on every
   launch. The commit is pinned in `desktop/src/lib/news.svelte.ts`
   (`NEWS_COMMIT`); update it when publishing a release. Push a new entry → it
   shows up with a +1 badge on the What's New button, no app rebuild needed.

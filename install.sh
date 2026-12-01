@@ -1,11 +1,11 @@
 #!/bin/sh
 # RuTerm installer — downloads the latest GitHub Release and installs it.
 #
-#   curl -fsSL https://raw.githubusercontent.com/dnysaz/ruterm-app/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/dnysaz/ruterm/main/install.sh | sh
 #
 # What it does:
 #   1. Detects OS (macOS / Linux) and architecture (arm64 / x86_64).
-#   2. Queries the GitHub API for the latest release of dnysaz/ruterm-app.
+#   2. Queries the GitHub API for the latest release of dnysaz/ruterm.
 #   3. Downloads the matching asset and requires a matching entry in the
 #      published SHA256SUMS. Missing or mismatched checksums abort the install.
 #   4. Installs:
@@ -23,7 +23,7 @@
 
 set -eu
 
-REPO="dnysaz/ruterm-app"
+REPO="dnysaz/ruterm"
 API="https://api.github.com/repos/${REPO}"
 DRY_RUN=0
 ASSUME_YES=0

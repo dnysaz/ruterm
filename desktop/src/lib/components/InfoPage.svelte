@@ -23,8 +23,8 @@
   const meta = $derived(META[page]);
 
   const CONTACT_EMAIL = 'danayasa2@gmail.com';
-  const REPO_URL = 'https://github.com/dnysaz/ruterm-app';
-  const BUILD_SNIPPET = 'git clone https://github.com/dnysaz/ruterm-app.git\ncd ruterm-app/desktop\nnpm install\nnpm run tauri dev';
+  const REPO_URL = 'https://github.com/dnysaz/ruterm';
+  const BUILD_SNIPPET = 'git clone https://github.com/dnysaz/ruterm.git\ncd ruterm/desktop\nnpm install\nnpm run tauri dev';
 
   onMount(() => {
     window.getSelection()?.removeAllRanges();
@@ -294,7 +294,7 @@
         <section class="section">
           <h3>Open source on GitHub</h3>
           <p>
-            RuTerm is developed in the open at <strong>github.com/dnysaz/ruterm-app</strong>.
+            RuTerm is developed in the open at <strong>github.com/dnysaz/ruterm</strong>.
             The full source — desktop app, Rust engine — is MIT
             licensed and free to use, fork and learn from.
           </p>

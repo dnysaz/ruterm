@@ -346,7 +346,7 @@ fn client_with_timeout(seconds: u64) -> Result<reqwest::Client, String> {
     // OpenRouter asks apps to identify themselves; some providers require it
     // for free-tier requests.
     let mut headers = reqwest::header::HeaderMap::new();
-    if let Ok(value) = "https://github.com/dnysaz/ruterm-app".parse() {
+    if let Ok(value) = "https://github.com/dnysaz/ruterm".parse() {
         headers.insert("HTTP-Referer", value);
     }
     if let Ok(value) = "RuTerm".parse() {

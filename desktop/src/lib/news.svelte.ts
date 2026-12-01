@@ -25,7 +25,7 @@ export interface NewsFeed {
 // Mutable `main` could serve a matching index and body together. Pin to an
 // immutable commit; bump this constant only when publishing a release.
 export const NEWS_COMMIT = '500e189599e0834947a1937e397540e557940d6b';
-const REPO_RAW = `https://raw.githubusercontent.com/dnysaz/ruterm-app/${NEWS_COMMIT}/news`;
+const REPO_RAW = `https://raw.githubusercontent.com/dnysaz/ruterm/${NEWS_COMMIT}/news`;
 const CACHE_KEY = 'rterm.news.cache.v1';
 const LAST_SEEN_KEY = 'rterm.news.lastseen.v1';
 const FETCH_TIMEOUT_MS = 3500;

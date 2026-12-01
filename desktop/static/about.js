@@ -1,4 +1,4 @@
-const REPO = 'https://github.com/dnysaz/ruterm-app';
+const REPO = 'https://github.com/dnysaz/ruterm';
 
 function invoke(command, args) {
   // `withGlobalTauri` is off, so the public window.__TAURI__ bridge is not

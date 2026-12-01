@@ -6,7 +6,7 @@
 
   let { onclose }: { onclose?: () => void } = $props();
 
-  const REPO_RAW = `https://raw.githubusercontent.com/dnysaz/ruterm-app/${NEWS_COMMIT}`;
+  const REPO_RAW = `https://raw.githubusercontent.com/dnysaz/ruterm/${NEWS_COMMIT}`;
 
   let entries = $state<NewsEntry[]>([]);
   let source = $state<'github' | 'cache' | 'bundle' | 'empty' | 'loading'>('loading');
@@ -27,7 +27,7 @@
   function renderMarkdown(markdown: string): string {
     // Relative links/images in release notes point at the repo — send them to GitHub.
     return renderSafeMarkdown(markdown, {
-      linkBase: `https://github.com/dnysaz/ruterm-app/blob/${NEWS_COMMIT}/`,
+      linkBase: `https://github.com/dnysaz/ruterm/blob/${NEWS_COMMIT}/`,
       imageBase: `${REPO_RAW}/`,
       // Release-note images are pinned to the same immutable commit and are
       // hash-checked with their body, so remote loading is opted in here only.
@@ -118,7 +118,7 @@
         {/each}
         <p class="foot muted tiny">
           Bundled with the app for offline reading · online feed is pinned to a
-          verified release commit on <span class="mono">github.com/dnysaz/ruterm-app</span>.
+          verified release commit on <span class="mono">github.com/dnysaz/ruterm</span>.
           Unread dots clear when this tab opens.
         </p>
       {/if}

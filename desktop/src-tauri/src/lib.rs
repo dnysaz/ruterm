@@ -16,7 +16,7 @@ use tauri::{Manager, Url};
 
 const ABOUT_MENU_ID: &str = "about-ruterm";
 const GITHUB_MENU_ID: &str = "github-ruterm";
-const REPO_URL: &str = "https://github.com/dnysaz/ruterm-app";
+const REPO_URL: &str = "https://github.com/dnysaz/ruterm";
 
 fn show_about(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("about") {
