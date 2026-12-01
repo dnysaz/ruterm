@@ -44,16 +44,74 @@ import { url } from '../lib/url';
           server.
         </p>
         <div class="cta">
-          <a class="btn p" href="#download">Download <span data-dl-version>v0.2.0</span></a>
+          <a class="btn p" href="#install">Install in one line</a>
+          <a class="btn" href="#download">Download</a>
           <a class="btn" href="https://github.com/dnysaz/ruterm">Source on GitHub</a>
         </div>
         <TerminalDemo />
       </div>
     </header>
 
+    <section id="install">
+      <div class="w">
+        <div class="ins">
+          <div class="ins-top">
+            <div>
+              <h2>Install in one line</h2>
+              <p>
+                The script fetches the newest release, requires a matching entry in the published
+                SHA256SUMS, then places the app. No account, no config, nothing touching your vault.
+              </p>
+            </div>
+            <span class="ins-ver">latest · <span data-dl-version>v0.2.0</span></span>
+          </div>
+
+          <div class="cmds">
+            <div class="cmd">
+              <span class="lbl">macOS · Linux</span>
+              <code>curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh</code>
+              <button
+                class="cp"
+                type="button"
+                data-copy="curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh"
+                aria-label="Copy the macOS and Linux install command"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><rect x="9" y="9" width="11" height="11" rx="2.5" /><path
+                    d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"
+                  /></svg
+                ><span>Copy</span>
+              </button>
+            </div>
+
+            <div class="cmd">
+              <span class="lbl">Windows</span>
+              <code>irm https://dnysaz.github.io/ruterm/install.ps1 | iex</code>
+              <button
+                class="cp"
+                type="button"
+                data-copy="irm https://dnysaz.github.io/ruterm/install.ps1 | iex"
+                aria-label="Copy the Windows install command"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><rect x="9" y="9" width="11" height="11" rx="2.5" /><path
+                    d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"
+                  /></svg
+                ><span>Copy</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="ins-foot">
+            Also accepts <code>--dry-run</code>, <code>--yes</code> and <code>--version v0.2.0</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
     <section id="download">
       <div class="w c">
-        <h2>Download RuTerm</h2>
+        <h2 class="or">Or you can just download</h2>
         <p class="sub">
           Pick your platform. These buttons point straight at the newest installers
           (<span data-dl-version>v0.2.0</span>) on GitHub Releases.
@@ -95,14 +153,6 @@ import { url } from '../lib/url';
             <a class="btn dl-link" id="dl-linux-rpm" href="https://github.com/dnysaz/ruterm/releases/latest">Fedora (.rpm)</a>
             </div>
           </div>
-        </div>
-
-        <p class="note">
-          Prefer the terminal? These scripts check the release SHA256SUMS before installing anything.
-        </p>
-        <div class="cmds">
-          <div class="cmd"><span>macOS · Linux</span>curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh</div>
-          <div class="cmd"><span>Windows</span>irm https://dnysaz.github.io/ruterm/install.ps1 | iex</div>
         </div>
 
         <p class="note">
@@ -248,6 +298,7 @@ import { url } from '../lib/url';
 
     <script>
       import '../scripts/downloads.js';
+      import '../scripts/copy.js';
     </script>
   </body>
 </html>
