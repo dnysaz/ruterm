@@ -69,11 +69,11 @@ import { url } from '../lib/url';
           <div class="cmds">
             <div class="cmd">
               <span class="lbl">macOS · Linux</span>
-              <code>curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh</code>
+              <code>curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh -s -- --yes</code>
               <button
                 class="cp"
                 type="button"
-                data-copy="curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh"
+                data-copy="curl -fsSL https://dnysaz.github.io/ruterm/install.sh | sh -s -- --yes"
                 aria-label="Copy the macOS and Linux install command"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true"
@@ -104,6 +104,8 @@ import { url } from '../lib/url';
 
           <p class="ins-foot">
             Also accepts <code>--dry-run</code>, <code>--yes</code> and <code>--version v0.2.0</code>.
+            Piping to <code>sh</code> without <code>--yes</code> will abort at confirmation because
+            stdin is not a terminal.
           </p>
         </div>
       </div>
